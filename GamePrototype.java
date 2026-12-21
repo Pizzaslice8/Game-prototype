@@ -30,6 +30,8 @@ interface CompileTime {
     Color hill = new Color(114, 165, 101); // really pale, unsaturated green
     Color valley = new Color(55, 130, 77); // almost turquoise
     Color bush = new Color(41, 150, 27); // dark green
+    Color canopyGreen = new Color(30, 94, 47); // really dark green
+    Color stem = new Color(94, 70, 62); // dark brown
     double[][] wholeWorld = new double[577][577]; //(rd * 2 - 1) * 64 * per
     int minGrain = -288; //half of wholeWorld dimension
     Color[][] colors = new Color[577][577];
@@ -37,24 +39,6 @@ interface CompileTime {
     List<Double> treeStemY = new ArrayList<>();
     List<double[][]> trees = new ArrayList<>();
 }
-/*for (double i = -size; i < size; i += grain) {
-    for (double j = -size; j < size; j += grain) {
-        double distSq = (i*i) + (j*j);
-        if (distSq > size * size * 0.01 && distSq < size * size) { //don't overwrite the stem
-            Snap2D key = new Snap2D((int) Math.round((i + x) * per), (int) Math.round((j + y) * per));
-            double value = 3 * size - Math.sqrt(i*i + j*j);
-            renderCanopy.put(key, value);
-        }
-    }
-}
-for (double theta = 0; theta < (2 * Math.PI + 0.01); theta += Math.PI * 0.25 * grain) {
-    //per divisions for every 90 degrees
-    double deltaX = size * 0.1 * Math.cos(theta);
-    double deltaY = size * 0.1 * Math.sin(theta);
-    Point2D place = new Point2D(x + deltaX, y + deltaY);
-    renderStem.add(place);
-}
-}*/
 class World implements CompileTime {
     World() {
         this(Math.round((Math.random() * 2 - 1) * Long.MAX_VALUE));
@@ -116,18 +100,29 @@ class World implements CompileTime {
                         }
                     }
                 }
-                for (int k = 0; k < treeQuantity; k++) {
+                /*for (int k = 0; k < treeQuantity; k++) {
                     double tx = (rng.nextDouble() * 64.0) - 32.0;
                     double ty = (rng.nextDouble() * 64.0) - 32.0;
                     double tsize = (rng.nextDouble() * 3) + 2.0;
                     int canopySize = (int) Math.round(2.0 * tsize * grain);
+                    treeStemX.add(i * 64 + tx);
+                    treeStemY.add(j * 64 + ty);
                     double[][] canopy = new double[canopySize][canopySize];
                     for (double relX = -tsize; relX < tsize; relX += grain) {
                         for (double relY = -tsize; relX < tsize; relX += grain) {
-                            
+                            double distSq = i * i + j * j;
+                            if (distSq > tsize * tsize * 0.01 && distSq < distSq * tsize) {
+                                double realX = i * 64 + tx + relX;
+                                double realY = j * 64 + ty + relY;
+                                int gridX = (int) (Math.round(realX * per) - minGrain);
+                                int gridY = (int) (Math.round(realY * per) - minGrain);
+                                if (gridX >= 0 && gridY >= 0 && gridX < canopySize && gridY < canopySize)
+                                canopy[gridX][gridY] = 3 * tsize - Math.sqrt(relX * relX + relY * relY);
+                            }
                         }
                     }
-                }
+                    trees.add(canopy);
+                }*/
             }
         }
     }
@@ -196,7 +191,6 @@ class Renderer extends JPanel implements CompileTime {
         super.paintComponent(g);
         if (GamePrototype.world == null) return;
         Graphics2D g2d = (Graphics2D) g;
-        //g2d.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
         List<RenderQuad> visibleQuads = new ArrayList<>();
         for (int i = 0; i < wholeWorld.length-1; i++) {
             for (int j = 0; j < wholeWorld[0].length-1; j++) {
@@ -238,10 +232,10 @@ class Renderer extends JPanel implements CompileTime {
             double centerX = treeStemX.get(i);
             double centerY = treeStemY.get(i);
             double[][] canopy = trees.get(i);
-            for (int j = 0; j < canopy.length; j++) {
-                for (int k = 0; k < canopy[0].length; k++) {
-                    double realX = (i - (canopy.length / 2)) * grain;
-                    double realY = (j - (canopy.length / 2)) * grain;
+            for (int j = 0; j < canopy.length-1; j++) {
+                for (int k = 0; k < canopy[0].length-1; k++) {
+                    double realX = centerX * grain + j - (canopy.length / 2);
+                    double realY = centerY * grain + k - (canopy.length / 2);
                     double[] p1 = GamePrototype.Camera.project(realX, realY, canopy[j][k]);
                     double[] p2 = GamePrototype.Camera.project(realX + grain, realY, canopy[j+1][k]);
                     double[] p3 = GamePrototype.Camera.project(realX + grain, realY + grain, canopy[j+1][k+1]);
@@ -249,9 +243,9 @@ class Renderer extends JPanel implements CompileTime {
                     if (p1 != null && p2 != null && p3 != null && p4 != null) {
                         Path2D.Double quad = new Path2D.Double();
                         quad.moveTo(p1[0], p1[1]);
-                        quad.moveTo(p2[0], p2[1]);
-                        quad.moveTo(p3[0], p3[1]);
-                        quad.moveTo(p4[0], p4[1]);
+                        quad.lineTo(p2[0], p2[1]);
+                        quad.lineTo(p3[0], p3[1]);
+                        quad.lineTo(p4[0], p4[1]);
                         double avgX = realX + grain / 2;
                         double avgY = realY + grain / 2;
                         double avgZ = (
@@ -264,9 +258,38 @@ class Renderer extends JPanel implements CompileTime {
                         double dy = avgY - GamePrototype.Camera.y;
                         double dz = avgZ - GamePrototype.Camera.z;
                         double distSq = dx * dx + dy * dy + dz * dz;
-                        Color fill = bush.darker();
-                        visibleQuads.add(new RenderQuad(quad, distSq, fill));
+                        visibleQuads.add(new RenderQuad(quad, distSq, canopyGreen));
                     }
+                }
+            }
+            for (double theta = 0; theta < (2 * Math.PI - (Math.PI * 0.25 * grain) + 0.01); theta += Math.PI * 0.25 * grain) {
+                double deltaX1 = 0.1 * Math.cos(theta);
+                double deltaY1 = 0.1 * Math.sin(theta);
+                double deltaX2 = 0.1 * Math.cos(Math.PI * 0.25 * grain + theta);
+                double deltaY2 = 0.1 * Math.sin(Math.PI * 0.25 * grain + theta);
+                double realX1 = centerX + deltaX1;
+                double realY1 = centerY + deltaY1;
+                double realX2 = centerX + deltaX2;
+                double realY2 = centerY + deltaY2;
+                int gridX1 = (int) Math.round(realX1 * per - minGrain);
+                int gridY1 = (int) Math.round(realY1 * per - minGrain);
+                int gridX2 = (int) Math.round(realX2 * per - minGrain);
+                int gridY2 = (int) Math.round(realY2 * per - minGrain);
+                double[] p1 = GamePrototype.Camera.project(realX1, realY1, wholeWorld[gridX1][gridY1]);
+                double[] p2 = GamePrototype.Camera.project(realX2, realY2, wholeWorld[gridX2][gridY2]);
+                double[] p3 = GamePrototype.Camera.project(realX2, realY2, wholeWorld[gridX2][gridY2] + 5.0);
+                double[] p4 = GamePrototype.Camera.project(realX1, realY1, wholeWorld[gridX1][gridY1] + 5.0);
+                if (p1 != null && p2 != null && p3 != null && p4 != null) {
+                    Path2D.Double quad = new Path2D.Double();
+                    quad.moveTo(p1[0], p1[1]);
+                    quad.lineTo(p2[0], p2[1]);
+                    quad.lineTo(p3[0], p3[1]);
+                    quad.lineTo(p4[0], p4[1]);
+                    double dx = realX1 - GamePrototype.Camera.x;
+                    double dy = realY1 - GamePrototype.Camera.y;
+                    double dz = wholeWorld[gridX1][gridX2];
+                    double distSq = dx * dx + dy * dy + dz * dz;
+                    visibleQuads.add(new RenderQuad(quad, distSq, stem));
                 }
             }
         }
