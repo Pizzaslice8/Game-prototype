@@ -21,19 +21,10 @@ PASTE INTO TERMINAL:
 & "C:\Users\cbh5981\Documents\jdk-27\bin\java.exe" "C:\Users\cbh5981\Documents\Game-prototype\GamePrototype.java"
 
 */
-interface Grid {
-    boolean[] showGrid = {false};
-}
-interface RenderDistance {
+interface CompileTime {
     int rd = 2;
-}
-interface Grain {
     int per = 3;
-    int perReduced = 2;
     double grain = 0.33333;
-    double grainReduced = 0.5;
-}
-interface TerrainColors {
     Color ground = new Color(96, 185, 68); // brighter green
     Color hill = new Color(114, 165, 101); // really pale, unsaturated green
     Color valley = new Color(55, 130, 77); // almost turquoise
@@ -47,14 +38,13 @@ record Point2D(double x, double y) {}
 record Snap2D(int x, int y) {}
 record Point3D(double x, double y, double z, Color fill) {}
 record Vertical(double x, double y, double bottomZ, double height) {}
-class TerrainFeature implements TerrainColors {
+class TerrainFeature implements CompileTime {
     final double x;
     final double y;
     final double size;
     final FeatureType type;
     final Color fill;
     final HashMap<Snap2D, Double> renderZ = new HashMap<>();
-    final HashMap<Snap2D, Double> renderZReduced = new HashMap<>();
     TerrainFeature(double x, double y, double size, FeatureType type) {
         this.x = x;
         this.y = y;
@@ -65,12 +55,11 @@ class TerrainFeature implements TerrainColors {
             case VALLEY_X: case VALLEY_Y: fill = valley; break;
             default: fill = ground; break;
         }
-        for (double i = -size; i < size; i += Grain.grain) {
-            for (double j = -size; j < size; j += Grain.grain) {
+        for (double i = -size; i < size; i += grain) {
+            for (double j = -size; j < size; j += grain) {
                 double sqDiff = (size*size) - (i*i) - (j*j);
                 if (sqDiff > 0) {
-                    Snap2D key = new Snap2D((int) Math.round((i + x) * Grain.per), (int) Math.round((j + y) * Grain.per));
-                    Snap2D keyReduced = new Snap2D((int) Math.round((i + x) * Grain.perReduced), (int) Math.round((j + y) * Grain.perReduced));
+                    Snap2D key = new Snap2D((int) Math.round((i + x) * per), (int) Math.round((j + y) * per));
                     double value = 0.0;
                     switch (type) {
                         case HILL:
@@ -86,39 +75,35 @@ class TerrainFeature implements TerrainColors {
                             break;
                     }
                     renderZ.put(key, value);
-                    renderZReduced.put(keyReduced, value);
                 }
             }
         }
     }
 }
-class Tree {
+class Tree implements CompileTime {
     final double x;
     final double y;
     final double size;
     static final Color canopy = new Color(33, 92, 39);
     static final Color stem = new Color(92, 54, 48);
     final HashMap<Snap2D, Double> renderCanopy = new HashMap<>();
-    final HashMap<Snap2D, Double> renderCanopyReduced = new HashMap<>();
     final List<Point2D> renderStem = new ArrayList<>();
     Tree(double x, double y, double size) {
         this.x = x;
         this.y = y;
         this.size = size;
-        for (double i = -size; i < size; i += Grain.grain) {
-            for (double j = -size; j < size; j += Grain.grain) {
+        for (double i = -size; i < size; i += grain) {
+            for (double j = -size; j < size; j += grain) {
                 double distSq = (i*i) + (j*j);
                 if (distSq > size * size * 0.01 && distSq < size * size) { //don't overwrite the stem
-                    Snap2D key = new Snap2D((int) Math.round((i + x) * Grain.per), (int) Math.round((j + y) * Grain.per));
-                    Snap2D keyReduced = new Snap2D((int) Math.round((i + x) * Grain.perReduced), (int) Math.round((j + y) * Grain.perReduced));
+                    Snap2D key = new Snap2D((int) Math.round((i + x) * per), (int) Math.round((j + y) * per));
                     double value = 3 * size - Math.sqrt(i*i + j*j);
                     renderCanopy.put(key, value);
-                    renderCanopyReduced.put(keyReduced, value);
                 }
             }
         }
-        for (double theta = 0; theta < (2 * Math.PI + 0.01); theta += Math.PI * 0.25 * Grain.grain) {
-            //Grain.per divisions for every 90 degrees
+        for (double theta = 0; theta < (2 * Math.PI + 0.01); theta += Math.PI * 0.25 * grain) {
+            //per divisions for every 90 degrees
             double deltaX = size * 0.1 * Math.cos(theta);
             double deltaY = size * 0.1 * Math.sin(theta);
             Point2D place = new Point2D(x + deltaX, y + deltaY);
@@ -126,41 +111,35 @@ class Tree {
         }
     }
 }
-class Bush {
+class Bush implements CompileTime {
     final double x;
     final double y;
     final double size;
     static final Color bush = new Color(31, 140, 58);
     final HashMap<Snap2D, Double> renderZ = new HashMap<>();
-    final HashMap<Snap2D, Double> renderZReduced = new HashMap<>();
     Bush(double x, double y, double size) {
         this.x = x;
         this.y = y;
         this.size = size;
-        for (double i = -size; i < size; i += Grain.grain) {
-            for (double j = -size; j < size; j += Grain.grain) {
+        for (double i = -size; i < size; i += grain) {
+            for (double j = -size; j < size; j += grain) {
                 double sqDiff = (size*size) - (i*i) - (j*j);
                 if (sqDiff > 0) {
-                    Snap2D key = new Snap2D((int) Math.round((i + x) * Grain.per), (int) Math.round((j + y) * Grain.per));
-                    Snap2D keyReduced = new Snap2D((int) Math.round((i + x) * Grain.perReduced), (int) Math.round((j + y) * Grain.perReduced));
+                    Snap2D key = new Snap2D((int) Math.round((i + x) * per), (int) Math.round((j + y) * per));
                     double value = Math.sqrt(sqDiff);
                     renderZ.put(key, value);
-                    renderZReduced.put(keyReduced, value);
                 }
             }
         }
     }
 }
-class Chunk {
+class Chunk implements CompileTime {
     //64 by 64
     final int chunkX;
     final int chunkY;
     final HashMap<Snap2D, Double> renderZ = new HashMap<>();
-    final HashMap<Snap2D, Double> renderZReduced = new HashMap<>();
-    final Point3D[][] grid = new Point3D[64 * Grain.per + 1][64 * Grain.per + 1];
-    final Point3D[][] overhangs = new Point3D[64 * Grain.per + 1][64 * Grain.per + 1];
-    final Point3D[][] gridReduced = new Point3D[64 * Grain.perReduced + 1][64 * Grain.perReduced + 1];
-    final Point3D[][] overhangsReduced = new Point3D[64 * Grain.perReduced + 1][64 * Grain.perReduced + 1];
+    final Point3D[][] grid = new Point3D[64 * per + 1][64 * per + 1];
+    final Point3D[][] overhangs = new Point3D[64 * per + 1][64 * per + 1];
     final List<List<Vertical>> treeStems = new ArrayList<>();
     Chunk(int chunkX, int chunkY,
     List<TerrainFeature> features,
@@ -168,14 +147,14 @@ class Chunk {
     List<Tree> trees) {
         this.chunkX = chunkX;
         this.chunkY = chunkY;
-        for (int gridX = 0; gridX <= 64 * Grain.per; gridX++) {
-            for (int gridY = 0; gridY <= 64 * Grain.per; gridY++) {
-                Color dominant = TerrainColors.ground;
-                double x = (chunkX * 64.0) - 32.0 + (gridX * Grain.grain);
-                double y = (chunkY * 64.0) - 32.0 + (gridY * Grain.grain);
+        for (int gridX = 0; gridX <= 64 * per; gridX++) {
+            for (int gridY = 0; gridY <= 64 * per; gridY++) {
+                Color dominant = ground;
+                double x = (chunkX * 64.0) - 32.0 + (gridX * grain);
+                double y = (chunkY * 64.0) - 32.0 + (gridY * grain);
                 Snap2D pt = new Snap2D(
-                    (int) Math.round(x * Grain.per),
-                    (int) Math.round(y * Grain.per)
+                    (int) Math.round(x * per),
+                    (int) Math.round(y * per)
                 );
                 double actualZ = /*3 * Math.sin(x * 0.01) * Math.cos(y * 0.01);*/0.0;
                 for (TerrainFeature tf : features) {
@@ -198,36 +177,6 @@ class Chunk {
                 }
             }
         }
-        for (int gridX = 0; gridX <= 64 * Grain.perReduced; gridX++) {
-            for (int gridY = 0; gridY <= 64 * Grain.perReduced; gridY++) {
-                Color dominant = TerrainColors.ground;
-                double x = (chunkX * 64.0) - 32.0 + (gridX * Grain.grainReduced);
-                double y = (chunkY * 64.0) - 32.0 + (gridY * Grain.grainReduced);
-                Snap2D ptReduced = new Snap2D(
-                    (int) Math.round(x * Grain.perReduced),
-                    (int) Math.round(y * Grain.perReduced)
-                );
-                double actualZ = /*3 * Math.sin(x * 0.01) * Math.cos(y * 0.01);*/0.0;
-                for (TerrainFeature tf : features) {
-                    if (tf.renderZReduced.containsKey(ptReduced)) {
-                        actualZ += tf.renderZReduced.get(ptReduced);
-                        dominant = tf.fill;
-                    }
-                }
-                for (Bush b : bushes) {
-                    if (b.renderZReduced.containsKey(ptReduced)) {
-                        actualZ += b.renderZReduced.get(ptReduced);
-                        dominant = Bush.bush;
-                    }
-                }
-                gridReduced[gridX][gridY] = new Point3D(x, y, actualZ, dominant);
-                renderZReduced.put(ptReduced, actualZ);
-                for (Tree t : trees) {
-                    if (t.renderCanopyReduced.containsKey(ptReduced))
-                    overhangsReduced[gridX][gridY] = new Point3D(x, y, t.renderCanopyReduced.get(ptReduced), Tree.canopy);
-                }
-            }
-        }
         for (Tree t : trees) {
             treeStems.add(new ArrayList<>());
             for (Point2D pt2 : t.renderStem) {
@@ -241,15 +190,15 @@ class Chunk {
         }
     }
 }
-class World {
+class World implements CompileTime {
     final List<Chunk> chunks = new ArrayList<>();
     World() {
         this(Math.round((Math.random() * 2 - 1) * Long.MAX_VALUE));
     }
     World(long worldSeed) {
         Random rng = new Random(worldSeed);
-        for (int i = 1 - RenderDistance.rd; i <= RenderDistance.rd - 1; i++) {
-            for (int j = 1 - RenderDistance.rd; j <= RenderDistance.rd - 1; j++) {
+        for (int i = 1 - rd; i <= rd - 1; i++) {
+            for (int j = 1 - rd; j <= rd - 1; j++) {
                 List<TerrainFeature> features = new ArrayList<>();
                 List<Bush> bushes = new ArrayList<>();
                 List<Tree> trees = new ArrayList<>();
@@ -280,8 +229,9 @@ class World {
         }
     }
 }
-class Renderer extends JPanel {
+class Renderer extends JPanel implements CompileTime {
     private record RenderQuad(Path2D.Double path, double avgDistSq, Color color) {}
+    private boolean showGrid = false;
     Renderer() {
         setPreferredSize(new Dimension(1000, 600));
         setBackground(new Color(185, 220, 245)); // sky tint
@@ -319,8 +269,8 @@ class Renderer extends JPanel {
                     GamePrototype.Camera.y += dy;
                 }
                 Snap2D currentSnap = new Snap2D(
-                    (int) Math.round(GamePrototype.Camera.x * Grain.per),
-                    (int) Math.round(GamePrototype.Camera.y * Grain.per)
+                    (int) Math.round(GamePrototype.Camera.x * per),
+                    (int) Math.round(GamePrototype.Camera.y * per)
                 );
                 for (Chunk c : GamePrototype.world.chunks) {
                     if (c.renderZ.containsKey(currentSnap)) {
@@ -328,7 +278,7 @@ class Renderer extends JPanel {
                         break;
                     }
                 }
-                if (key == KeyEvent.VK_Y) Grid.showGrid[0] = !Grid.showGrid[0];
+                if (key == KeyEvent.VK_Y) showGrid = !showGrid;
                 repaint();
             }
         });
@@ -355,8 +305,8 @@ class Renderer extends JPanel {
         Chunk currentChunk = GamePrototype.getCurrentChunk();
         for (Chunk chunk : GamePrototype.world.chunks) {
             boolean sameChunk = chunk.equals(currentChunk);
-            Point3D[][] grid = (sameChunk) ? chunk.grid : chunk.gridReduced; // rows x cols for this chunk
-            Point3D[][] overhangs = (sameChunk) ? chunk.overhangs : chunk.overhangsReduced;
+            Point3D[][] grid = chunk.grid; // rows x cols for this chunk
+            Point3D[][] overhangs = chunk.overhangs;
             for (int r = 0; r < grid.length - 1; r++) {
                 for (int c = 0; c < grid[r].length - 1; c++) {
                     Point3D p00 = grid[r][c];
@@ -454,14 +404,14 @@ class Renderer extends JPanel {
         for (RenderQuad rq : visibleQuads) {
             g2d.setColor(rq.color());
             g2d.fill(rq.path());
-            if (Grid.showGrid[0]) {
+            if (showGrid) {
                 g2d.setColor(rq.color().darker());
                 g2d.draw(rq.path());
             }
         }
     }
 }
-public class GamePrototype {
+public class GamePrototype implements CompileTime {
     private static final List<Path2D.Double> quads = new ArrayList<>();
     static World world;
     public static void main(String[] args) {
@@ -488,8 +438,8 @@ public class GamePrototype {
     }
     static Chunk getCurrentChunk() {
         Snap2D currentSnap = new Snap2D(
-            (int) Math.round(GamePrototype.Camera.x * Grain.per),
-            (int) Math.round(GamePrototype.Camera.y * Grain.per)
+            (int) Math.round(GamePrototype.Camera.x * per),
+            (int) Math.round(GamePrototype.Camera.y * per)
         );
         for (Chunk c : GamePrototype.world.chunks) {
             if (c.renderZ.containsKey(currentSnap)) return c;
