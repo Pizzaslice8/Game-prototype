@@ -461,10 +461,10 @@ class Renderer extends JPanel {
         }
     }
 }
-class GamePrototype {
+public class GamePrototype {
     private static final List<Path2D.Double> quads = new ArrayList<>();
     static World world;
-    static void main(String[] args) {
+    public static void main(String[] args) {
         System.out.println("Loading...");
         SwingUtilities.invokeLater(() -> {
             String seedInput = JOptionPane.showInputDialog(null, "Seed: ");
@@ -556,10 +556,5 @@ class GamePrototype {
             - focalLength * yCam / zCam;
             return new Point2D(screenX, screenY);
         }
-    }
-}
-public class Main {
-    public static void main(String[] args) {
-        GamePrototype.main(args);
     }
 }
