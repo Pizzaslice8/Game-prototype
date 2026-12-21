@@ -1,8 +1,19 @@
-import javax.swing.*;
-import java.util.*;
-import java.awt.*;
-import java.awt.geom.*;
-import java.awt.event.*;
+import javax.swing.JFrame;
+import javax.swing.JPanel;
+import javax.swing.JOptionPane;
+import javax.swing.SwingUtilities;
+import java.util.Random;
+import java.util.List;
+import java.util.ArrayList;
+import java.util.Map;
+import java.util.HashMap;
+import java.awt.Color;
+import java.awt.Dimension;
+import java.awt.Graphics;
+import java.awt.Graphics2D;
+import java.awt.geom.Path2D;
+import java.awt.event.KeyAdapter;
+import java.awt.event.KeyEvent;
 
 /*
 
@@ -89,7 +100,7 @@ class Tree {
     static final Color stem = new Color(92, 54, 48);
     final HashMap<Snap2D, Double> renderCanopy = new HashMap<>();
     final HashMap<Snap2D, Double> renderCanopyReduced = new HashMap<>();
-    final java.util.List<Point2D> renderStem = new ArrayList<>();
+    final List<Point2D> renderStem = new ArrayList<>();
     Tree(double x, double y, double size) {
         this.x = x;
         this.y = y;
@@ -150,11 +161,11 @@ class Chunk {
     final Point3D[][] overhangs = new Point3D[64 * Grain.per + 1][64 * Grain.per + 1];
     final Point3D[][] gridReduced = new Point3D[64 * Grain.perReduced + 1][64 * Grain.perReduced + 1];
     final Point3D[][] overhangsReduced = new Point3D[64 * Grain.perReduced + 1][64 * Grain.perReduced + 1];
-    final java.util.List<java.util.List<Vertical>> treeStems = new ArrayList<>();
+    final List<List<Vertical>> treeStems = new ArrayList<>();
     Chunk(int chunkX, int chunkY,
-    java.util.List<TerrainFeature> features,
-    java.util.List<Bush> bushes,
-    java.util.List<Tree> trees) {
+    List<TerrainFeature> features,
+    List<Bush> bushes,
+    List<Tree> trees) {
         this.chunkX = chunkX;
         this.chunkY = chunkY;
         for (int gridX = 0; gridX <= 64 * Grain.per; gridX++) {
@@ -231,7 +242,7 @@ class Chunk {
     }
 }
 class World {
-    final java.util.List<Chunk> chunks = new ArrayList<>();
+    final List<Chunk> chunks = new ArrayList<>();
     World() {
         this(Math.round((Math.random() * 2 - 1) * Long.MAX_VALUE));
     }
@@ -239,9 +250,9 @@ class World {
         Random rng = new Random(worldSeed);
         for (int i = 1 - RenderDistance.rd; i <= RenderDistance.rd - 1; i++) {
             for (int j = 1 - RenderDistance.rd; j <= RenderDistance.rd - 1; j++) {
-                java.util.List<TerrainFeature> features = new ArrayList<>();
-                java.util.List<Bush> bushes = new ArrayList<>();
-                java.util.List<Tree> trees = new ArrayList<>();
+                List<TerrainFeature> features = new ArrayList<>();
+                List<Bush> bushes = new ArrayList<>();
+                List<Tree> trees = new ArrayList<>();
                 int terrainQuantity = Math.abs(rng.nextInt()) % 4; //max 3 terrain features
                 int bushQuantity = Math.abs(rng.nextInt()) % 26; //max 25 bushes
                 int treeQuantity = Math.abs(rng.nextInt()) % 19; //max 18 trees
@@ -340,7 +351,7 @@ class Renderer extends JPanel {
         if (GamePrototype.world == null) return;
         Graphics2D g2d = (Graphics2D) g;
         //g2d.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-        java.util.List<RenderQuad> visibleQuads = new ArrayList<>();
+        List<RenderQuad> visibleQuads = new ArrayList<>();
         Chunk currentChunk = GamePrototype.getCurrentChunk();
         for (Chunk chunk : GamePrototype.world.chunks) {
             boolean sameChunk = chunk.equals(currentChunk);
@@ -404,8 +415,8 @@ class Renderer extends JPanel {
                     }
                 }
             }
-            java.util.List<java.util.List<Vertical>> treeStems = chunk.treeStems;
-            for (java.util.List<Vertical> l : treeStems) {
+            List<List<Vertical>> treeStems = chunk.treeStems;
+            for (List<Vertical> l : treeStems) {
                 for (int i = 0; i < l.size(); i++) {
                     Point3D p1 = new Point3D(l.get(i).x(), l.get(i).y(), l.get(i).bottomZ(), Tree.stem);
                     Point3D p2 = new Point3D(l.get(i).x(), l.get(i).y(), l.get(i).bottomZ() + l.get(i).height(), Tree.stem);
@@ -450,10 +461,10 @@ class Renderer extends JPanel {
         }
     }
 }
-public class GamePrototype {
-    private static final java.util.List<Path2D.Double> quads = new ArrayList<>();
+class GamePrototype {
+    private static final List<Path2D.Double> quads = new ArrayList<>();
     static World world;
-    public static void main(String[] args) {
+    static void main(String[] args) {
         System.out.println("Loading...");
         SwingUtilities.invokeLater(() -> {
             String seedInput = JOptionPane.showInputDialog(null, "Seed: ");
@@ -545,5 +556,10 @@ public class GamePrototype {
             - focalLength * yCam / zCam;
             return new Point2D(screenX, screenY);
         }
+    }
+}
+public class Main {
+    public static void main(String[] args) {
+        GamePrototype.main(args);
     }
 }
