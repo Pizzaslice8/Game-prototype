@@ -28,6 +28,7 @@ interface CompileTime {
     Color ground = new Color(96, 185, 68); // brighter green
     Color hill = new Color(114, 165, 101); // really pale, unsaturated green
     Color valley = new Color(55, 130, 77); // almost turquoise
+    double[][] wholeWorld = new double[577][577]; //(rd * 2 - 1) * 64 * per
 }
 enum FeatureType {
     HILL,
@@ -44,7 +45,7 @@ class TerrainFeature implements CompileTime {
     final double size;
     final FeatureType type;
     final Color fill;
-    final HashMap<Snap2D, Double> renderZ = new HashMap<>();
+    final Map<Snap2D, Double> renderZ = new HashMap<>();
     TerrainFeature(double x, double y, double size, FeatureType type) {
         this.x = x;
         this.y = y;
@@ -86,7 +87,7 @@ class Tree implements CompileTime {
     final double size;
     static final Color canopy = new Color(33, 92, 39);
     static final Color stem = new Color(92, 54, 48);
-    final HashMap<Snap2D, Double> renderCanopy = new HashMap<>();
+    final Map<Snap2D, Double> renderCanopy = new HashMap<>();
     final List<Point2D> renderStem = new ArrayList<>();
     Tree(double x, double y, double size) {
         this.x = x;
@@ -116,7 +117,7 @@ class Bush implements CompileTime {
     final double y;
     final double size;
     static final Color bush = new Color(31, 140, 58);
-    final HashMap<Snap2D, Double> renderZ = new HashMap<>();
+    final Map<Snap2D, Double> renderZ = new HashMap<>();
     Bush(double x, double y, double size) {
         this.x = x;
         this.y = y;
@@ -137,7 +138,7 @@ class Chunk implements CompileTime {
     //64 by 64
     final int chunkX;
     final int chunkY;
-    final HashMap<Snap2D, Double> renderZ = new HashMap<>();
+    final Map<Snap2D, Double> renderZ = new HashMap<>();
     final Point3D[][] grid = new Point3D[64 * per + 1][64 * per + 1];
     final Point3D[][] overhangs = new Point3D[64 * per + 1][64 * per + 1];
     final List<List<Vertical>> treeStems = new ArrayList<>();
