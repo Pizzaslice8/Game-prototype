@@ -9,18 +9,9 @@ import java.awt.Graphics2D;
 import java.awt.geom.Path2D;
 import java.awt.event.KeyAdapter;
 import java.awt.event.KeyEvent;
+import java.util.Objects;
 import java.util.List;
 import java.util.ArrayList;
-import java.util.Map;
-import java.util.HashMap;
-import java.util.Arrays;
-import java.util.Random;
-import java.io.ByteArrayOutputStream;
-import java.io.ByteArrayInputStream;
-import java.io.ObjectOutputStream;
-import java.io.ObjectInputStream;
-import java.io.IOException;
-import java.io.Serializable;
 
 /*
 
@@ -28,78 +19,144 @@ PASTE INTO TERMINAL:
 & "C:\Users\cbh5981\Documents\jdk-27\bin\java.exe" "C:\Users\cbh5981\Documents\Game-prototype\GamePrototype.java"
 
 */
-interface CompileTime {
-    int rd = 2;
-    int per = 3;
-    double grain = 0.33333;
-    Color sky = new Color(185, 220, 245);
-    Color ground = new Color(96, 185, 68); // brighter green
-    Color hill = new Color(114, 165, 101); // really pale, unsaturated green
-    Color valley = new Color(55, 130, 77); // almost turquoise
-    Color bush = new Color(41, 150, 27); // dark green
-    Color canopyGreen = new Color(30, 94, 47); // really dark green
-    Color stem = new Color(94, 70, 62); // dark brown
-    Dimension windowSize = new Dimension(1000, 600);
-    List<Chunk> loadedChunks = new ArrayList<>();
-}
-class Chunk implements Serializable {
-    private final int chunkX;
-    private final int chunkY;
-    private final double[][] terrain;
-    Chunk(int chunkX, int chunkY, double[][] terrain) {
-        this.chunkX = chunkX;
-        this.chunkY = chunkY;
-        this.terrain = terrain;
+class Chunk {
+    private final int minX;
+    private final int minY;
+    private final double[][] zCoords;
+    public Chunk(int minX, int minY, double[][] zCoords) {
+        this.minX = minX;
+        this.minY = minY;
+        this.zCoords = new double[zCoords.length][zCoords.length];
+        for (int i = 0; i < zCoords.length; i++) {
+            System.arraycopy(zCoords[i], 0, this.zCoords[i], 0, zCoords.length);
+        }
+    }
+    @Override
+    public boolean equals(Object o) {
+        if (this == o) return true;
+        if (o == null || getClass() != o.getClass()) return false;
+        Chunk c = (Chunk) o;
+        if (c.minX != minX) return false;
+        if (c.minY != minY) return false;
+        for (int i = 0; i < zCoords.length; i++) {
+            for (int j = 0; j < zCoords.length; j++) {
+                if (Math.abs(c.zCoords[i][j] - zCoords[i][j]) > 0.001) return false;
+            }
+        }
+        return true;
+    }
+    @Override
+    public int hashCode() {
+        return Objects.hash(minX, minY, zCoords);
     }
 }
-class Renderer extends JPanel implements CompileTime {
+class Renderer extends JPanel {
+    private enum Structure {
+        NONE,
+        HILL
+    }
     private record RenderQuad(Path2D.Double path, double avgDistSq, Color color) {}
+    private final int rd = 2;
+    private final int per = 3;
+    private final double grain = 0.33333;
+    private final double fov = Math.PI / 2;
+    private final int screenWidth = 1000;
+    private final int screenHeight = 600;
+    private final double focalLength = (screenWidth / 2.0) / Math.tan(fov / 2.0);
+    private final double clip = 0.1;
+    private final Color sky = new Color(185, 220, 245);
+    private final Color ground = new Color(96, 185, 68); // brighter green
+    private final Color hill = new Color(114, 165, 101); // really pale, unsaturated green
+    private final Color bush = new Color(41, 150, 27); // dark green
+    private final Color canopyGreen = new Color(30, 94, 47); // really dark green
+    private final Color stem = new Color(94, 70, 62); // dark brown
+    private final Dimension windowSize = new Dimension(screenWidth, screenHeight);
     private boolean showGrid = false;
-    Renderer() {
+    private double cameraX = 0.0;
+    private double cameraY = 0.0;
+    private double cameraZ = 0.0;
+    private double pitch = 0.0;
+    private double yaw = 0.0;
+    private double forwardX = 1.0;
+    private double forwardY = 0.0;
+    private double forwardZ = 0.0;
+    private double rightX = 0.0;
+    private double rightY = 1.0;
+    private double upX = 0.0;
+    private double upY = 0.0;
+    private double upZ = 1.0;
+    public Renderer(long worldSeed) {
         setPreferredSize(windowSize);
-        setBackground(sky); // sky tint
+        setBackground(sky);
         setFocusable(true);
         /*addKeyListener(new KeyAdapter() {
             @Override
             public void keyPressed(KeyEvent e) {
-                GamePrototype.updateVectors();
+                updateVectors();
                 int key = e.getKeyCode();
-                if (key == KeyEvent.VK_Q) GamePrototype.yaw -= 0.03;
-                else if (key == KeyEvent.VK_E) GamePrototype.yaw += 0.03;
-                else if (key == KeyEvent.VK_X) GamePrototype.pitch -= (GamePrototype.pitch < -1.56) ? 0 : 0.03;
-                else if (key == KeyEvent.VK_2) GamePrototype.pitch += (GamePrototype.pitch > 1.56) ? 0 : 0.03;
+                if (key == KeyEvent.VK_Q) yaw -= 0.03;
+                else if (key == KeyEvent.VK_E) yaw += 0.03;
+                else if (key == KeyEvent.VK_X) pitch -= (pitch < -1.56) ? 0 : 0.03;
+                else if (key == KeyEvent.VK_2) yaw += (yaw > 1.56) ? 0 : 0.03;
                 else {
                     double dx = 0.0, dy = 0.0;
                     switch(key) {
                         case KeyEvent.VK_A:
-                            dx = -0.5 * GamePrototype.right[0];
-                            dy = -0.5 * GamePrototype.right[1];
+                            dx = -0.5 * rightX;
+                            dy = -0.5 * rightY;
                             break;
                         case KeyEvent.VK_D:
-                            dx = 0.5 * GamePrototype.right[0];
-                            dy = 0.5 * GamePrototype.right[1];
+                            dx = 0.5 * rightX;
+                            dy = 0.5 * rightY;
                             break;
                         case KeyEvent.VK_S:
-                            dx = -0.5 * GamePrototype.forward[0];
-                            dy = -0.5 * GamePrototype.forward[1];
+                            dx = -0.5 * forwardX;
+                            dy = -0.5 * forwardY;
                             break;
                         case KeyEvent.VK_W:
-                            dx = 0.5 * GamePrototype.forward[0];
-                            dy = 0.5 * GamePrototype.forward[1];
+                            dx = 0.5 * forwardX;
+                            dy = 0.5 * forwardY;
                             break;
                     }
-                    GamePrototype.x += dx;
-                    GamePrototype.y += dy;
+                    cameraX += dx;
+                    cameraY += dy;
                 }
-                int gridX = (int) Math.round(GamePrototype.x * per) - minGrain;
-                int gridY = (int) Math.round(GamePrototype.y * per) - minGrain;
-                GamePrototype.z = wholeWorld[gridX][gridY] + 3.0;
+                int gridX = (int) Math.round(cameraX * per) - minGrain;
+                int gridY = (int) Math.round(cameraY * per) - minGrain;
+                cameraZ = wholeWorld[gridX][gridY] + 3.0;
                 if (key == KeyEvent.VK_Y) showGrid = !showGrid;
                 repaint();
             }
         });*/
     }
-    Color avgColor(Color... colors) {
+    private void updateVectors() {
+        forwardX = Math.cos(yaw) * Math.cos(pitch);
+        forwardY = Math.sin(yaw) * Math.cos(pitch);
+        forwardZ = Math.sin(pitch);
+        rightX = -Math.sin(yaw);
+        rightY = Math.cos(yaw);
+        upX = -Math.cos(yaw) * Math.sin(pitch);
+        upY = -Math.sin(yaw) * Math.sin(pitch);
+        upZ = Math.cos(pitch);
+    }
+    private double[] project(double fixedX, double fixedY, double fixedZ) {
+        double diffX = fixedX - cameraX;
+        double diffY = fixedY - cameraY;
+        double diffZ = fixedZ - cameraZ;
+        double xCam = diffX * rightX + diffY * rightY;
+        double yCam = diffX * upX + diffY * upY + diffZ * upZ;
+        double zCam = diffX * forwardX + diffY * forwardY + diffZ * forwardZ;
+        // Behind camera or too close
+        if (zCam <= clip) {
+            return null;
+        }
+        double screenX = screenWidth / 2.0
+        + focalLength * xCam / zCam;
+        double screenY = screenHeight / 2.0
+        - focalLength * yCam / zCam;
+        return new double[]{screenX, screenY};
+    }
+    private Color avgColor(Color... colors) {
         int redSum = 0, greenSum = 0, blueSum = 0;
         for (Color c : colors) {
             redSum += c.getRed();
@@ -128,21 +185,22 @@ class Renderer extends JPanel implements CompileTime {
         }
     }
 }
-public class GamePrototype implements CompileTime {
+public class GamePrototype {
     public static void main(String[] args) {
         System.out.println("Loading...");
         SwingUtilities.invokeLater(() -> {
             String seedInput = JOptionPane.showInputDialog(null, "Seed: ");
+            JFrame frame = new JFrame("GamePrototype.java");
+            frame.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
+            long seed = Math.round((Math.random() * 2 - 1) * Long.MAX_VALUE);
             if (seedInput != null && !seedInput.trim().isEmpty()) {
                 try {
-                    startWorld(Long.parseLong(seedInput, 16));
+                    seed = Long.parseLong(seedInput, 16);
                 } catch (NumberFormatException e) {
                     JOptionPane.showMessageDialog(null, "Invalid seed format", ":(", JOptionPane.ERROR_MESSAGE);
                 }
-            } else startWorld(Math.round((Math.random() * 2 - 1) * Long.MAX_VALUE));
-            JFrame frame = new JFrame("GamePrototype.java");
-            frame.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
-            Renderer renderer = new Renderer();
+            }
+            Renderer renderer = new Renderer(seed);
             frame.add(renderer);
             renderer.requestFocusInWindow();
             frame.pack();
@@ -150,93 +208,5 @@ public class GamePrototype implements CompileTime {
             frame.setVisible(true);
         });
         System.out.println("Successful!");
-    }
-    static void startWorld(long worldSeed) {
-        Random rng = new Random(worldSeed);
-
-    }
-    static final double fov = Math.PI / 2;
-    static final double screenWidth = 1000;
-    static final double screenHeight = 600;
-    static double x = 0.0;
-    static double y = 0.0;
-    static double z = 3.0;
-    static double pitch = 0.0;
-    static double yaw = 0.0;
-    static double[] forward = {
-        Math.cos(yaw) * Math.cos(pitch),
-        Math.sin(yaw) * Math.cos(pitch),
-        Math.sin(pitch)
-    };
-    static double[] right = {
-        -Math.sin(yaw),
-        Math.cos(yaw),
-        0
-    };
-    static double[] up = {
-        -Math.cos(yaw) * Math.sin(pitch),
-        -Math.sin(yaw) * Math.sin(pitch),
-        Math.cos(pitch)
-    };
-    static double focalLength = (screenWidth / 2.0) / Math.tan(fov / 2.0);
-    static double clip = 0.1;
-    static void updateVectors() {
-        forward[0] = Math.cos(yaw) * Math.cos(pitch);
-        forward[1] = Math.sin(yaw) * Math.cos(pitch);
-        forward[2] = Math.sin(pitch);
-        right[0] = -Math.sin(yaw);
-        right[1] = Math.cos(yaw);
-        up[0] = -Math.cos(yaw) * Math.sin(pitch);
-        up[1] = -Math.sin(yaw) * Math.sin(pitch);
-        up[2] = Math.cos(pitch);
-    }
-    static double dotProduct(double[] u, double[] v) {
-        double output = 0.0;
-        for (int i = 0; i < 3; i++) output += u[i] * v[i];
-        return output;
-    }
-    static double[] project(double fixedX, double fixedY, double fixedZ) {
-        double[] diffVector = {
-            fixedX - x,
-            fixedY - y,
-            fixedZ - z
-        };
-        double xCam = dotProduct(diffVector, right);
-        double yCam = dotProduct(diffVector, up);
-        double zCam = dotProduct(diffVector, forward);
-        // Behind camera or too close
-        if (zCam <= clip) {
-            return null;
-        }
-        double screenX = screenWidth / 2.0
-        + focalLength * xCam / zCam;
-        double screenY = screenHeight / 2.0
-        - focalLength * yCam / zCam;
-        return new double[]{screenX, screenY};
-    }
-    static void unload(Chunk chunk) {
-        byte[] bytes;
-        try (ByteArrayOutputStream bos = new ByteArrayOutputStream();
-        ObjectOutputStream out = new ObjectOutputStream(bos)) {
-            out.writeObject(chunk);
-            out.flush();
-            bytes = bos.toByteArray();
-        } catch (IOException ioe) {
-            JOptionPane.showMessageDialog(null, "Crashed: chunk serialization failed", ":(", JOptionPane.ERROR_MESSAGE);
-            System.exit(1);
-        }
-    }
-    static void load(byte[] bytes) {
-        Chunk chunk;
-        try (ByteArrayInputStream bis = new ByteArrayInputStream(bytes);
-        ObjectInputStream in = new ObjectInputStream(bis)) {
-            chunk = (Chunk) in.readObject();
-        } catch (IOException ioe) {
-            JOptionPane.showMessageDialog(null, "Crashed: chunk serialization failed", ":(", JOptionPane.ERROR_MESSAGE);
-            System.exit(1);
-        } catch (ClassNotFoundException c) {
-            JOptionPane.showMessageDialog(null, "Crashed: Debug: need class Chunk", ":(", JOptionPane.ERROR_MESSAGE);
-            System.exit(1);
-        }
     }
 }
