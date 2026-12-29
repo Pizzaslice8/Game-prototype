@@ -20,6 +20,7 @@ PASTE INTO TERMINAL:
 
 */
 class Chunk {
+    //64 by 64
     private final int minX;
     private final int minY;
     private final double[][] zCoords;
@@ -51,14 +52,13 @@ class Chunk {
     }
 }
 class Renderer extends JPanel {
-    private enum Structure {
-        NONE,
-        HILL
-    }
     private record RenderQuad(Path2D.Double path, double avgDistSq, Color color) {}
-    private final int rd = 2;
+    private final long worldSeed;
+    private final int rd = 1;
     private final int per = 3;
     private final double grain = 0.33333;
+    private final int hillFrequency = 100 * per * per;
+    private final int freqSqrt = 10 * per;
     private final double fov = Math.PI / 2;
     private final int screenWidth = 1000;
     private final int screenHeight = 600;
@@ -71,6 +71,7 @@ class Renderer extends JPanel {
     private final Color canopyGreen = new Color(30, 94, 47); // really dark green
     private final Color stem = new Color(94, 70, 62); // dark brown
     private final Dimension windowSize = new Dimension(screenWidth, screenHeight);
+    private final Chunk[][] loadedSquare = new Chunk[rd * 2][rd * 2];
     private boolean showGrid = false;
     private double cameraX = 0.0;
     private double cameraY = 0.0;
@@ -86,10 +87,11 @@ class Renderer extends JPanel {
     private double upY = 0.0;
     private double upZ = 1.0;
     public Renderer(long worldSeed) {
+        this.worldSeed = worldSeed;
         setPreferredSize(windowSize);
         setBackground(sky);
         setFocusable(true);
-        /*addKeyListener(new KeyAdapter() {
+        addKeyListener(new KeyAdapter() {
             @Override
             public void keyPressed(KeyEvent e) {
                 updateVectors();
@@ -121,13 +123,19 @@ class Renderer extends JPanel {
                     cameraX += dx;
                     cameraY += dy;
                 }
-                int gridX = (int) Math.round(cameraX * per) - minGrain;
-                int gridY = (int) Math.round(cameraY * per) - minGrain;
-                cameraZ = wholeWorld[gridX][gridY] + 3.0;
                 if (key == KeyEvent.VK_Y) showGrid = !showGrid;
                 repaint();
             }
-        });*/
+        });
+    }
+    private boolean testHill(int grainX, int grainY) {
+        long testX = grainX;
+        long testY = grainY;
+        while (Math.abs(testX) < Long.MAX_VALUE / 10) testX *= 10;
+        while (Math.abs(testY) < Long.MAX_VALUE / 10) testY *= 10;
+        testX ^= worldSeed;
+        testY ^= worldSeed;
+        return testX % freqSqrt == 0 && testY % freqSqrt == 0;
     }
     private void updateVectors() {
         forwardX = Math.cos(yaw) * Math.cos(pitch);
@@ -173,6 +181,11 @@ class Renderer extends JPanel {
         super.paintComponent(g);
         Graphics2D g2d = (Graphics2D) g;
         List<RenderQuad> visibleQuads = new ArrayList<>();
+        for (Chunk[] row : loadedSquare) {
+            for (Chunk chunk : row) {
+
+            }
+        }
         // Painter's algorithm: farthest quads drawn first
         visibleQuads.sort((a, b) -> Double.compare(b.avgDistSq(), a.avgDistSq()));
         for (RenderQuad rq : visibleQuads) {
