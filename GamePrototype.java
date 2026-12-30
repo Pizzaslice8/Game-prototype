@@ -30,6 +30,9 @@ class Chunk implements Serializable {
     public int minY;
     public double[][] zCoords;
     public Color[][] colors;
+    public List<double[]> xCoordsStems = new ArrayList<>();
+    public List<double[]> yCoordsStems = new ArrayList<>();
+    public List<double[]> zCoordsCanopies = new ArrayList<>();
     public Chunk(int minX, int minY, double[][] zCoords, Color[][] colors) {
         this.minX = minX;
         this.minY = minY;
@@ -56,7 +59,7 @@ class Chunk implements Serializable {
             JOptionPane.showMessageDialog(
                 null,
                 "Crashed: Chunk serialization failed",
-                ":(",
+                null,
                 JOptionPane.ERROR_MESSAGE
             );
             System.exit(1);
@@ -72,30 +75,12 @@ class Chunk implements Serializable {
             JOptionPane.showMessageDialog(
                 null,
                 "Crashed: Chunk deserialization failed",
-                ":(",
+                null,
                 JOptionPane.ERROR_MESSAGE
             );
             System.exit(1);
         }
         return null;
-    }
-    @Override
-    public boolean equals(Object o) {
-        if (this == o) return true;
-        if (o == null || getClass() != o.getClass()) return false;
-        Chunk c = (Chunk) o;
-        if (c.minX != minX) return false;
-        if (c.minY != minY) return false;
-        for (int i = 0; i < zCoords.length; i++) {
-            for (int j = 0; j < zCoords.length; j++) {
-                if (Math.abs(c.zCoords[i][j] - zCoords[i][j]) > 0.001) return false;
-            }
-        }
-        return true;
-    }
-    @Override
-    public int hashCode() {
-        return Objects.hash(minX, minY, zCoords);
     }
 }
 class Renderer extends JPanel {
@@ -334,7 +319,7 @@ public class GamePrototype {
                     JOptionPane.showMessageDialog(
                         null,
                         "Invalid seed format",
-                        ":(",
+                        null,
                         JOptionPane.ERROR_MESSAGE
                     );
                     System.exit(1);
