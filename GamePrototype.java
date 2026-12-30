@@ -120,7 +120,7 @@ class Renderer extends JPanel {
     private final Color stem = new Color(94, 70, 62); // dark brown
     private final Dimension windowSize = new Dimension(screenWidth, screenHeight);
     private final Chunk[][] loadedSquare = new Chunk[rd * 2][rd * 2];
-    private boolean showGrid = true;
+    private boolean showGrid = false;
     private double cameraX = 0.0;
     private double cameraY = 0.0;
     private double cameraZ = 3.0;
@@ -319,8 +319,8 @@ class Renderer extends JPanel {
         }
     }
 }
-class GamePrototype {
-    static void main(String[] args) {
+public class GamePrototype {
+    public static void main(String[] args) {
         System.out.println("Loading...");
         SwingUtilities.invokeLater(() -> {
             String seedInput = JOptionPane.showInputDialog(null, "Seed: ");
@@ -348,10 +348,5 @@ class GamePrototype {
             frame.setVisible(true);
         });
         System.out.println("Successful!");
-    }
-}
-public class Main {
-    public static void main(String[] args) {
-        GamePrototype.main(args);
     }
 }
