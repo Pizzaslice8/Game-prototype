@@ -172,12 +172,12 @@ class Renderer extends JPanel {
                         double realY = grain * l + minY;
                         zCoords[k][l] = 5 * Math.sin(realX * 0.02) * Math.cos(realY * 0.02); // rolling hills
                         colors[k][l] = ground;
-                        for (double testX = realX - hillSize; testX < realX + hillSize; testX += grain) {
+                        /*for (double testX = realX - hillSize; testX < realX + hillSize; testX += grain) {
                             for (double testY = realY - hillSize; testY < realY + hillSize; testY += grain) {
                                 if (!hillTest(testX, testY)) continue;
                                 double relX = realX - testX;
                                 double relY = realY - testY;
-                                //if ((relX * relX + relY * relY) > (hillSize * hillSize)) continue;
+                                if ((relX * relX + relY * relY) > (hillSize * hillSize)) continue;
                                 zCoords[k][l] += hillSize * Math.exp(
                                     -1
                                     * (relX * relX + relY * relY)
@@ -185,7 +185,7 @@ class Renderer extends JPanel {
                                 );
                                 colors[k][l] = hill;
                             }
-                        }
+                        }*/
                     }
                 }
                 loadedSquare[i][j] = new Chunk(minX, minY, zCoords, colors);
@@ -224,9 +224,7 @@ class Renderer extends JPanel {
         double yCam = diffX * upX + diffY * upY + diffZ * upZ;
         double zCam = diffX * forwardX + diffY * forwardY + diffZ * forwardZ;
         // Behind camera or too close
-        if (zCam <= clip) {
-            return null;
-        }
+        if (zCam <= clip) return null;
         double screenX = screenWidth / 2.0
         + focalLength * xCam / zCam;
         double screenY = screenHeight / 2.0
