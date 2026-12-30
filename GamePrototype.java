@@ -12,6 +12,12 @@ import java.awt.event.KeyEvent;
 import java.util.Objects;
 import java.util.List;
 import java.util.ArrayList;
+import java.io.Serializable;
+import java.io.ByteArrayOutputStream;
+import java.io.ObjectOutputStream;
+import java.io.ByteArrayInputStream;
+import java.io.ObjectInputStream;
+import java.io.IOException;
 
 /*
 
@@ -19,18 +25,59 @@ PASTE INTO TERMINAL:
 & "C:\Users\cbh5981\Documents\jdk-27\bin\java.exe" "C:\Users\cbh5981\Documents\Game-prototype\GamePrototype.java"
 
 */
-class Chunk {
-    //64 by 64
-    private final int minX;
-    private final int minY;
-    private final double[][] zCoords;
-    public Chunk(int minX, int minY, double[][] zCoords) {
+class Chunk implements Serializable {
+    public int minX;
+    public int minY;
+    public double[][] zCoords;
+    public Color[][] colors;
+    public Chunk(int minX, int minY, double[][] zCoords, Color[][] colors) {
         this.minX = minX;
         this.minY = minY;
         this.zCoords = new double[zCoords.length][zCoords.length];
-        for (int i = 0; i < zCoords.length; i++) {
-            System.arraycopy(zCoords[i], 0, this.zCoords[i], 0, zCoords.length);
+        this.colors = new Color[colors.length][colors.length];
+        for (int i = 0; i < zCoords.length; i++)
+        System.arraycopy(zCoords[i], 0, this.zCoords[i], 0, zCoords.length);
+        for (int i = 0; i < colors.length; i++)
+        System.arraycopy(colors[i], 0, this.colors[i], 0, colors.length);
+    }
+    public Chunk(byte[] bytes) {
+        try (ByteArrayInputStream bis = new ByteArrayInputStream(bytes);
+        ObjectInputStream in = new ObjectInputStream(bis)) {
+            Chunk copy = (Chunk) in.readObject();
+            this.minX = copy.minX;
+            this.minY = copy.minY;
+            this.zCoords = new double[copy.zCoords.length][copy.zCoords.length];
+            this.colors = new Color[copy.colors.length][copy.colors.length];
+            for (int i = 0; i < copy.zCoords.length; i++)
+            System.arraycopy(copy.zCoords[i], 0, this.zCoords[i], 0, copy.zCoords.length);
+            for (int i = 0; i < copy.colors.length; i++)
+            System.arraycopy(copy.colors[i], 0, this.colors[i], 0, copy.colors.length);
+        } catch (IOException ioe) {
+            JOptionPane.showMessageDialog(
+                null,
+                "Crashed: Debug: Chunk serialization failed",
+                ":(",
+                JOptionPane.ERROR_MESSAGE
+            );
+            System.exit(1);
+        } catch (ClassNotFoundException c) {}
+    }
+    public byte[] getBytes() {
+        try (ByteArrayOutputStream bos = new ByteArrayOutputStream();
+        ObjectOutputStream out = new ObjectOutputStream(bos)) {
+            out.writeObject(this);
+            out.flush();
+            return bos.toByteArray();
+        } catch (IOException ioe) {
+            JOptionPane.showMessageDialog(
+                null,
+                "Crashed: Debug: Chunk deserialization failed",
+                ":(",
+                JOptionPane.ERROR_MESSAGE
+            );
+            System.exit(1);
         }
+        return null;
     }
     @Override
     public boolean equals(Object o) {
@@ -54,14 +101,15 @@ class Chunk {
 class Renderer extends JPanel {
     private record RenderQuad(Path2D.Double path, double avgDistSq, Color color) {}
     private final long worldSeed;
-    private final int rd = 1;
+    private final int rd = 2;
+    private final int chunkSize = 16;
     private final int per = 3;
     private final double grain = 0.33333;
     private final int hillFrequency = 100 * per * per;
-    private final int freqSqrt = 10 * per;
+    private final double hillSize = 0.5;
     private final double fov = Math.PI / 2;
-    private final int screenWidth = 1000;
-    private final int screenHeight = 600;
+    private final int screenWidth = 1200;
+    private final int screenHeight = 720;
     private final double focalLength = (screenWidth / 2.0) / Math.tan(fov / 2.0);
     private final double clip = 0.1;
     private final Color sky = new Color(185, 220, 245);
@@ -72,10 +120,10 @@ class Renderer extends JPanel {
     private final Color stem = new Color(94, 70, 62); // dark brown
     private final Dimension windowSize = new Dimension(screenWidth, screenHeight);
     private final Chunk[][] loadedSquare = new Chunk[rd * 2][rd * 2];
-    private boolean showGrid = false;
+    private boolean showGrid = true;
     private double cameraX = 0.0;
     private double cameraY = 0.0;
-    private double cameraZ = 0.0;
+    private double cameraZ = 3.0;
     private double pitch = 0.0;
     private double yaw = 0.0;
     private double forwardX = 1.0;
@@ -99,7 +147,7 @@ class Renderer extends JPanel {
                 if (key == KeyEvent.VK_Q) yaw -= 0.03;
                 else if (key == KeyEvent.VK_E) yaw += 0.03;
                 else if (key == KeyEvent.VK_X) pitch -= (pitch < -1.56) ? 0 : 0.03;
-                else if (key == KeyEvent.VK_2) yaw += (yaw > 1.56) ? 0 : 0.03;
+                else if (key == KeyEvent.VK_2) pitch += (pitch > 1.56) ? 0 : 0.03;
                 else {
                     double dx = 0.0, dy = 0.0;
                     switch(key) {
@@ -127,15 +175,38 @@ class Renderer extends JPanel {
                 repaint();
             }
         });
+        for (int i = 0; i < loadedSquare[0].length; i++) {
+            for (int j = 0; j < loadedSquare[0].length; j++) {
+                int minX = (i - rd) * chunkSize;
+                int minY = (j - rd) * chunkSize;
+                double[][] zCoords = new double[chunkSize * per + 1][chunkSize * per + 1];
+                Color[][] colors = new Color[chunkSize * per + 1][chunkSize * per + 1];
+                for (int k = 0; k < chunkSize * per + 1; k++) {
+                    for (int l = 0; l < chunkSize * per + 1; l++) {
+                        double realX = grain * k + minX;
+                        double realY = grain * l + minY;
+                        zCoords[k][l] = 5 * Math.sin(realX * 0.02) * Math.cos(realY * 0.02); // rolling hills
+                        colors[k][l] = ground;
+
+                    }
+                }
+                loadedSquare[i][j] = new Chunk(minX, minY, zCoords, colors);
+            }
+        }
     }
-    private boolean testHill(int grainX, int grainY) {
-        long testX = grainX;
-        long testY = grainY;
-        while (Math.abs(testX) < Long.MAX_VALUE / 10) testX *= 10;
-        while (Math.abs(testY) < Long.MAX_VALUE / 10) testY *= 10;
-        testX ^= worldSeed;
-        testY ^= worldSeed;
-        return testX % freqSqrt == 0 && testY % freqSqrt == 0;
+    private long chaos(long input) {
+        long z = input + 0x9e3779b97f4a7c15L;
+        z = (z ^ (z >>> 30)) * 0xbf58476d1ce4e5b9L;
+        z = (z ^ (z >>> 27)) * 0x94d049bb133111ebL;
+        return z ^ (z >>> 31);
+    }
+    private boolean hillTest(double x, double y) {
+        long snapX = Math.round(x * 100);
+        long snapY = Math.round(y * 100);
+        long chaosX = chaos(snapX);
+        long chaosY = chaos(snapY);
+        long use = (chaosX ^ chaosY) ^ worldSeed;
+        return (use % hillFrequency) == 0;
     }
     private void updateVectors() {
         forwardX = Math.cos(yaw) * Math.cos(pitch);
@@ -183,7 +254,44 @@ class Renderer extends JPanel {
         List<RenderQuad> visibleQuads = new ArrayList<>();
         for (Chunk[] row : loadedSquare) {
             for (Chunk chunk : row) {
-
+                if (chunk == null) continue;
+                for (int i = 0; i < chunk.zCoords.length-1; i++) {
+                    for (int j = 0; j < chunk.zCoords[0].length-1; j++) {
+                        double realX = grain * i + chunk.minX;
+                        double realY = grain * j + chunk.minY;
+                        double realZ = chunk.zCoords[i][j];
+                        double[] p1 = project(realX, realY, chunk.zCoords[i][j]);
+                        double[] p2 = project(realX + grain, realY, chunk.zCoords[i+1][j]);
+                        double[] p3 = project(realX + grain, realY + grain, chunk.zCoords[i+1][j+1]);
+                        double[] p4 = project(realX, realY + grain, chunk.zCoords[i][j+1]);
+                        if (p1 != null && p2 != null && p3 != null && p4 != null) {
+                            Path2D.Double path = new Path2D.Double();
+                            path.moveTo(p1[0], p1[1]);
+                            path.lineTo(p2[0], p2[1]);
+                            path.lineTo(p3[0], p3[1]);
+                            path.lineTo(p4[0], p4[1]);
+                            double avgX = realX + grain / 2.0;
+                            double avgY = realY + grain / 2.0;
+                            double avgZ = (
+                                chunk.zCoords[i][j]
+                                + chunk.zCoords[i+1][j]
+                                + chunk.zCoords[i+1][j+1]
+                                + chunk.zCoords[i][j+1]
+                            ) / 4.0;
+                            double dx = avgX - cameraX;
+                            double dy = avgY - cameraY;
+                            double dz = avgZ - cameraZ;
+                            double distSq = dx * dx + dy * dy + dz * dz;
+                            Color fill = avgColor(
+                                chunk.colors[i][j],
+                                chunk.colors[i+1][j],
+                                chunk.colors[i+1][j+1],
+                                chunk.colors[i][j+1]
+                            );
+                            visibleQuads.add(new RenderQuad(path, distSq, fill));
+                        }
+                    }
+                }
             }
         }
         // Painter's algorithm: farthest quads drawn first
@@ -210,7 +318,13 @@ public class GamePrototype {
                 try {
                     seed = Long.parseLong(seedInput, 16);
                 } catch (NumberFormatException e) {
-                    JOptionPane.showMessageDialog(null, "Invalid seed format", ":(", JOptionPane.ERROR_MESSAGE);
+                    JOptionPane.showMessageDialog(
+                        null,
+                        "Invalid seed format",
+                        ":(",
+                        JOptionPane.ERROR_MESSAGE
+                    );
+                    System.exit(1);
                 }
             }
             Renderer renderer = new Renderer(seed);
