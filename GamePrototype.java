@@ -55,7 +55,7 @@ class Chunk implements Serializable {
         } catch (IOException ioe) {
             JOptionPane.showMessageDialog(
                 null,
-                "Crashed: Debug: Chunk serialization failed",
+                "Crashed: Chunk serialization failed",
                 ":(",
                 JOptionPane.ERROR_MESSAGE
             );
@@ -71,7 +71,7 @@ class Chunk implements Serializable {
         } catch (IOException ioe) {
             JOptionPane.showMessageDialog(
                 null,
-                "Crashed: Debug: Chunk deserialization failed",
+                "Crashed: Chunk deserialization failed",
                 ":(",
                 JOptionPane.ERROR_MESSAGE
             );
@@ -105,8 +105,8 @@ class Renderer extends JPanel {
     private final int chunkSize = 16;
     private final int per = 3;
     private final double grain = 0.33333;
-    private final int hillFrequency = 100 * per * per;
-    private final double hillSize = 0.5;
+    private final int hillFrequency = 625 * per * per;
+    private final double hillSize = 1.0;
     private final double fov = Math.PI / 2;
     private final int screenWidth = 1200;
     private final int screenHeight = 720;
@@ -187,7 +187,20 @@ class Renderer extends JPanel {
                         double realY = grain * l + minY;
                         zCoords[k][l] = 5 * Math.sin(realX * 0.02) * Math.cos(realY * 0.02); // rolling hills
                         colors[k][l] = ground;
-
+                        for (double testX = realX - hillSize; testX < realX + hillSize; testX += grain) {
+                            for (double testY = realY - hillSize; testY < realY + hillSize; testY += grain) {
+                                if (!hillTest(testX, testY)) continue;
+                                double relX = realX - testX;
+                                double relY = realY - testY;
+                                //if ((relX * relX + relY * relY) > (hillSize * hillSize)) continue;
+                                zCoords[k][l] += hillSize * Math.exp(
+                                    -1
+                                    * (relX * relX + relY * relY)
+                                    / (hillSize * hillSize)
+                                );
+                                colors[k][l] = hill;
+                            }
+                        }
                     }
                 }
                 loadedSquare[i][j] = new Chunk(minX, minY, zCoords, colors);
@@ -201,8 +214,8 @@ class Renderer extends JPanel {
         return z ^ (z >>> 31);
     }
     private boolean hillTest(double x, double y) {
-        long snapX = Math.round(x * 100);
-        long snapY = Math.round(y * 100);
+        long snapX = Math.round(x * per);
+        long snapY = Math.round(y * per);
         long chaosX = chaos(snapX);
         long chaosY = chaos(snapY);
         long use = (chaosX ^ chaosY) ^ worldSeed;
@@ -306,8 +319,8 @@ class Renderer extends JPanel {
         }
     }
 }
-public class GamePrototype {
-    public static void main(String[] args) {
+class GamePrototype {
+    static void main(String[] args) {
         System.out.println("Loading...");
         SwingUtilities.invokeLater(() -> {
             String seedInput = JOptionPane.showInputDialog(null, "Seed: ");
@@ -335,5 +348,10 @@ public class GamePrototype {
             frame.setVisible(true);
         });
         System.out.println("Successful!");
+    }
+}
+public class Main {
+    public static void main(String[] args) {
+        GamePrototype.main(args);
     }
 }
