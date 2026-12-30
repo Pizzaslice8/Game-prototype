@@ -87,7 +87,7 @@ class Renderer extends JPanel {
     private record RenderQuad(Path2D.Double path, double avgDistSq, Color color) {}
     private final long worldSeed;
     private final int rd = 2;
-    private final int chunkSize = 16;
+    private final int chunkSize = 4;
     private final int per = 3;
     private final double grain = 0.33333;
     private final int hillFrequency = 625 * per * per;
@@ -104,10 +104,13 @@ class Renderer extends JPanel {
     private final Color canopyGreen = new Color(30, 94, 47); // really dark green
     private final Color stem = new Color(94, 70, 62); // dark brown
     private final Dimension windowSize = new Dimension(screenWidth, screenHeight);
-    private final Chunk[][] loadedSquare = new Chunk[rd * 2][rd * 2];
-    private boolean showGrid = false;
-    private double cameraX = 0.0;
-    private double cameraY = 0.0;
+    private final double[][] loadedSquare = new double[rd*chunkSize*per*3+1][rd*chunkSize*per*3+1];
+    private final Color[][] squareColors = new Color[rd*chunkSize*per*3+1][rd*chunkSize*per*3+1];
+    private int minX = -1 * rd * chunkSize;
+    private int minY = -1 * rd * chunkSize;
+    private boolean showDebug = false;
+    private double cameraX = chunkSize / 2.0 + 0.01;
+    private double cameraY = chunkSize / 2.0 + 0.01;
     private double cameraZ = 3.0;
     private double pitch = 0.0;
     private double yaw = 0.0;
@@ -153,42 +156,63 @@ class Renderer extends JPanel {
                             dy = 0.5 * forwardY;
                             break;
                     }
+                    double xBefore = cameraX;
+                    double yBefore = cameraY;
                     cameraX += dx;
                     cameraY += dy;
+                    int gridX = (int) Math.round((cameraX - minX) * per);
+                    int gridY = (int) Math.round((cameraY - minY) * per);
+                    cameraZ = 3.0 + loadedSquare[gridX][gridY];
+                    int chunkXBefore = (int) Math.round(xBefore / chunkSize);
+                    int chunkYBefore = (int) Math.round(yBefore / chunkSize);
+                    int chunkXAfter = (int) Math.round(cameraX / chunkSize);
+                    int chunkYAfter = (int) Math.round(cameraY / chunkSize);
+                    if (chunkXAfter > chunkXBefore) {
+                        minX += chunkSize;
+                        for (int i = 1; i < loadedSquare.length; i++) {
+                            System.arraycopy(loadedSquare[i], 0, loadedSquare[i-1], 0, loadedSquare.length);
+                            System.arraycopy(squareColors[i], 0, squareColors[i-1], 0, squareColors.length);
+                        }
+                        update();
+                    }
+                    if (chunkXAfter < chunkXBefore) {
+                        minX -= chunkSize;
+                        for (int i = 0; i < loadedSquare.length-1; i++) {
+                            System.arraycopy(loadedSquare[i+1], 0, loadedSquare[i], 0, loadedSquare.length);
+                            System.arraycopy(squareColors[i+1], 0, squareColors[i+1], 0, squareColors.length);
+                        }
+                        update();
+                    }
+                    if (chunkYAfter > chunkYBefore) {
+                        minY += chunkSize;
+                        for (int i = 0; i < loadedSquare.length; i++) {
+                            System.arraycopy(loadedSquare[i], 1, loadedSquare[i], 0, loadedSquare.length-1);
+                            System.arraycopy(squareColors[i], 1, squareColors[i], 0, squareColors.length-1);
+                        }
+                        update();
+                    }
+                    if (chunkYAfter < chunkYBefore) {
+                        minY -= chunkSize;
+                        for (int i = 0; i < loadedSquare.length; i++) {
+                            System.arraycopy(loadedSquare[i], 0, loadedSquare[i], 1, loadedSquare.length-1);
+                            System.arraycopy(squareColors[i], 0, squareColors[i], 1, squareColors.length-1);
+                        }
+                        update();
+                    }
                 }
-                if (key == KeyEvent.VK_Y) showGrid = !showGrid;
+                if (key == KeyEvent.VK_Y) showDebug = !showDebug;
                 repaint();
             }
         });
-        for (int i = 0; i < loadedSquare[0].length; i++) {
-            for (int j = 0; j < loadedSquare[0].length; j++) {
-                int minX = (i - rd) * chunkSize;
-                int minY = (j - rd) * chunkSize;
-                double[][] zCoords = new double[chunkSize * per + 1][chunkSize * per + 1];
-                Color[][] colors = new Color[chunkSize * per + 1][chunkSize * per + 1];
-                for (int k = 0; k < chunkSize * per + 1; k++) {
-                    for (int l = 0; l < chunkSize * per + 1; l++) {
-                        double realX = grain * k + minX;
-                        double realY = grain * l + minY;
-                        zCoords[k][l] = 5 * Math.sin(realX * 0.02) * Math.cos(realY * 0.02); // rolling hills
-                        colors[k][l] = ground;
-                        /*for (double testX = realX - hillSize; testX < realX + hillSize; testX += grain) {
-                            for (double testY = realY - hillSize; testY < realY + hillSize; testY += grain) {
-                                if (!hillTest(testX, testY)) continue;
-                                double relX = realX - testX;
-                                double relY = realY - testY;
-                                if ((relX * relX + relY * relY) > (hillSize * hillSize)) continue;
-                                zCoords[k][l] += hillSize * Math.exp(
-                                    -1
-                                    * (relX * relX + relY * relY)
-                                    / (hillSize * hillSize)
-                                );
-                                colors[k][l] = hill;
-                            }
-                        }*/
-                    }
-                }
-                loadedSquare[i][j] = new Chunk(minX, minY, zCoords, colors);
+        update();
+    }
+    private void update() {
+        for (int i = 0; i < loadedSquare.length; i++) {
+            for (int j = 0; j < loadedSquare.length; j++) {
+                double realX = grain * i + minX;
+                double realY = grain * j + minY;
+                loadedSquare[i][j] = 5 * Math.sin(realX * 0.02) * Math.cos(realY * 0.02);
+                squareColors[i][j] = ground;
             }
         }
     }
@@ -246,47 +270,51 @@ class Renderer extends JPanel {
     @Override
     protected void paintComponent(Graphics g) {
         super.paintComponent(g);
+        if (showDebug) {
+            g.drawString("x: " + (Math.round(cameraX * 100.0) / 100.0)
+            + " y: " + (Math.round(cameraY * 100.0) / 100.0)
+            + " z: " + (Math.round(cameraZ * 100.0) / 100.0), 15, 25);
+            g.drawString("minX: " + minX + " minY: " + minY, 15, 40);
+            g.drawString("Render distance: " + rd, 15, 55);
+            g.drawString("Grain: " + per, 15, 70);
+            g.drawString("Grid size: " + loadedSquare.length + "x" + loadedSquare[0].length, 15, 85);
+        }
         Graphics2D g2d = (Graphics2D) g;
         List<RenderQuad> visibleQuads = new ArrayList<>();
-        for (Chunk[] row : loadedSquare) {
-            for (Chunk chunk : row) {
-                if (chunk == null) continue;
-                for (int i = 0; i < chunk.zCoords.length-1; i++) {
-                    for (int j = 0; j < chunk.zCoords[0].length-1; j++) {
-                        double realX = grain * i + chunk.minX;
-                        double realY = grain * j + chunk.minY;
-                        double realZ = chunk.zCoords[i][j];
-                        double[] p1 = project(realX, realY, chunk.zCoords[i][j]);
-                        double[] p2 = project(realX + grain, realY, chunk.zCoords[i+1][j]);
-                        double[] p3 = project(realX + grain, realY + grain, chunk.zCoords[i+1][j+1]);
-                        double[] p4 = project(realX, realY + grain, chunk.zCoords[i][j+1]);
-                        if (p1 != null && p2 != null && p3 != null && p4 != null) {
-                            Path2D.Double path = new Path2D.Double();
-                            path.moveTo(p1[0], p1[1]);
-                            path.lineTo(p2[0], p2[1]);
-                            path.lineTo(p3[0], p3[1]);
-                            path.lineTo(p4[0], p4[1]);
-                            double avgX = realX + grain / 2.0;
-                            double avgY = realY + grain / 2.0;
-                            double avgZ = (
-                                chunk.zCoords[i][j]
-                                + chunk.zCoords[i+1][j]
-                                + chunk.zCoords[i+1][j+1]
-                                + chunk.zCoords[i][j+1]
-                            ) / 4.0;
-                            double dx = avgX - cameraX;
-                            double dy = avgY - cameraY;
-                            double dz = avgZ - cameraZ;
-                            double distSq = dx * dx + dy * dy + dz * dz;
-                            Color fill = avgColor(
-                                chunk.colors[i][j],
-                                chunk.colors[i+1][j],
-                                chunk.colors[i+1][j+1],
-                                chunk.colors[i][j+1]
-                            );
-                            visibleQuads.add(new RenderQuad(path, distSq, fill));
-                        }
-                    }
+        for (int i = 0; i < loadedSquare.length-1; i++) {
+            for (int j = 0; j < loadedSquare.length-1; j++) {
+                double realX = grain * i + minX;
+                double realY = grain * j + minY;
+                double realZ = loadedSquare[i][j];
+                double[] p1 = project(realX, realY, loadedSquare[i][j]);
+                double[] p2 = project(realX + grain, realY, loadedSquare[i+1][j]);
+                double[] p3 = project(realX + grain, realY + grain, loadedSquare[i+1][j+1]);
+                double[] p4 = project(realX, realY + grain, loadedSquare[i][j+1]);
+                if (p1 != null && p2 != null && p3 != null && p4 != null) {
+                    Path2D.Double path = new Path2D.Double();
+                    path.moveTo(p1[0], p1[1]);
+                    path.lineTo(p2[0], p2[1]);
+                    path.lineTo(p3[0], p3[1]);
+                    path.lineTo(p4[0], p4[1]);
+                    double avgX = realX + grain / 2.0;
+                    double avgY = realY + grain / 2.0;
+                    double avgZ = (
+                        loadedSquare[i][j]
+                        + loadedSquare[i+1][j]
+                        + loadedSquare[i+1][j+1]
+                        + loadedSquare[i][j+1]
+                    ) / 4.0;
+                    double dx = avgX - cameraX;
+                    double dy = avgY - cameraY;
+                    double dz = avgZ - cameraZ;
+                    double distSq = dx * dx + dy * dy + dz * dz;
+                    Color fill = avgColor(
+                        squareColors[i][j],
+                        squareColors[i+1][j],
+                        squareColors[i+1][j+1],
+                        squareColors[i][j+1]
+                    );
+                    visibleQuads.add(new RenderQuad(path, distSq, fill));
                 }
             }
         }
@@ -295,7 +323,7 @@ class Renderer extends JPanel {
         for (RenderQuad rq : visibleQuads) {
             g2d.setColor(rq.color());
             g2d.fill(rq.path());
-            if (showGrid) {
+            if (showDebug) {
                 g2d.setColor(rq.color().darker());
                 g2d.draw(rq.path());
             }
