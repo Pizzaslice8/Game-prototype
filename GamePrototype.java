@@ -239,6 +239,7 @@ class Renderer extends JPanel {
             );
             System.exit(1);
         } catch (ClassNotFoundException c) {}
+        return null;
     }
     @Override
     protected void paintComponent(Graphics g) {
