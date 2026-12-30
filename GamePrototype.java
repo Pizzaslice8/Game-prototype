@@ -25,64 +25,6 @@ PASTE INTO TERMINAL:
 & "C:\Users\cbh5981\Documents\jdk-27\bin\java.exe" "C:\Users\cbh5981\Documents\Game-prototype\GamePrototype.java"
 
 */
-class Chunk implements Serializable {
-    public int minX;
-    public int minY;
-    public double[][] zCoords;
-    public Color[][] colors;
-    public List<double[]> xCoordsStems = new ArrayList<>();
-    public List<double[]> yCoordsStems = new ArrayList<>();
-    public List<double[]> zCoordsCanopies = new ArrayList<>();
-    public Chunk(int minX, int minY, double[][] zCoords, Color[][] colors) {
-        this.minX = minX;
-        this.minY = minY;
-        this.zCoords = new double[zCoords.length][zCoords.length];
-        this.colors = new Color[colors.length][colors.length];
-        for (int i = 0; i < zCoords.length; i++)
-        System.arraycopy(zCoords[i], 0, this.zCoords[i], 0, zCoords.length);
-        for (int i = 0; i < colors.length; i++)
-        System.arraycopy(colors[i], 0, this.colors[i], 0, colors.length);
-    }
-    public Chunk(byte[] bytes) {
-        try (ByteArrayInputStream bis = new ByteArrayInputStream(bytes);
-        ObjectInputStream in = new ObjectInputStream(bis)) {
-            Chunk copy = (Chunk) in.readObject();
-            this.minX = copy.minX;
-            this.minY = copy.minY;
-            this.zCoords = new double[copy.zCoords.length][copy.zCoords.length];
-            this.colors = new Color[copy.colors.length][copy.colors.length];
-            for (int i = 0; i < copy.zCoords.length; i++)
-            System.arraycopy(copy.zCoords[i], 0, this.zCoords[i], 0, copy.zCoords.length);
-            for (int i = 0; i < copy.colors.length; i++)
-            System.arraycopy(copy.colors[i], 0, this.colors[i], 0, copy.colors.length);
-        } catch (IOException ioe) {
-            JOptionPane.showMessageDialog(
-                null,
-                "Crashed: Chunk serialization failed",
-                null,
-                JOptionPane.ERROR_MESSAGE
-            );
-            System.exit(1);
-        } catch (ClassNotFoundException c) {}
-    }
-    public byte[] getBytes() {
-        try (ByteArrayOutputStream bos = new ByteArrayOutputStream();
-        ObjectOutputStream out = new ObjectOutputStream(bos)) {
-            out.writeObject(this);
-            out.flush();
-            return bos.toByteArray();
-        } catch (IOException ioe) {
-            JOptionPane.showMessageDialog(
-                null,
-                "Crashed: Chunk deserialization failed",
-                null,
-                JOptionPane.ERROR_MESSAGE
-            );
-            System.exit(1);
-        }
-        return null;
-    }
-}
 class Renderer extends JPanel {
     private record RenderQuad(Path2D.Double path, double avgDistSq, Color color) {}
     private final long worldSeed;
@@ -266,6 +208,37 @@ class Renderer extends JPanel {
         greenSum /= colors.length;
         blueSum /= colors.length;
         return new Color(redSum, greenSum, blueSum);
+    }
+    private byte[] serialize(Serializable s) {
+        try (ByteArrayOutputStream bos = new ByteArrayOutputStream();
+        ObjectOutputStream out = new ObjectOutputStream(bos)) {
+            out.writeObject(s);
+            out.flush();
+            return bos.toByteArray();
+        } catch (IOException ioe) {
+            JOptionPane.showMessageDialog(
+                null,
+                "Crashed: Chunk deserialization failed",
+                null,
+                JOptionPane.ERROR_MESSAGE
+            );
+            System.exit(1);
+        }
+        return null;
+    }
+    private Serializable unserialize(byte[] bytes) {
+        try (ByteArrayInputStream bis = new ByteArrayInputStream(bytes);
+        ObjectInputStream in = new ObjectInputStream(bis)) {
+            return (Serializable) in.readObject();
+        } catch (IOException ioe) {
+            JOptionPane.showMessageDialog(
+                null,
+                "Crashed: Chunk serialization failed",
+                null,
+                JOptionPane.ERROR_MESSAGE
+            );
+            System.exit(1);
+        } catch (ClassNotFoundException c) {}
     }
     @Override
     protected void paintComponent(Graphics g) {
