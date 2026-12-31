@@ -10,7 +10,7 @@ import java.awt.geom.Path2D;
 import java.awt.event.KeyAdapter;
 import java.awt.event.KeyEvent;
 import java.util.Objects;
-import java.util.Optional;
+import java.util.Arrays;
 import java.util.List;
 import java.util.ArrayList;
 import java.io.Serializable;
@@ -27,13 +27,6 @@ PASTE INTO TERMINAL:
 
 */
 class Renderer extends JPanel {
-    private record RenderQuad(
-        double x1, double y1,
-        double x2, double y2,
-        double x3, double y3,
-        double x4, double y4,
-        double avgDistSq, Color color
-    ) {}
     private final long worldSeed;
     private final int rd = 3;
     private final int chunkSize = 8;
@@ -55,8 +48,8 @@ class Renderer extends JPanel {
     private final Dimension windowSize = new Dimension(screenWidth, screenHeight);
     private final Runtime runtime = Runtime.getRuntime();
     private final Path2D.Double path = new Path2D.Double();
-    private final List<RenderQuad> visibleQuads = new ArrayList<>();
     private final double[][] loadedSquare = new double[rd*chunkSize*per*2][rd*chunkSize*per*2];
+    private final double[][] visibleQuads = new double[rd*rd*chunkSize*chunkSize*per*per*4][10];
     private int minX = -1 * rd * chunkSize;
     private int minY = -1 * rd * chunkSize;
     private boolean showDebug = false;
@@ -263,6 +256,7 @@ class Renderer extends JPanel {
             g.drawString("Grid size: " + loadedSquare.length + "x" + loadedSquare[0].length, 15, 115);
         }
         Graphics2D g2d = (Graphics2D) g;
+        int counter = 0;
         for (int i = 0; i < loadedSquare.length-1; i++) {
             for (int j = 0; j < loadedSquare.length-1; j++) {
                 double realX = grain * i + minX;
@@ -286,33 +280,49 @@ class Renderer extends JPanel {
                     double dy = avgY - cameraY;
                     double dz = avgZ - cameraZ;
                     double distSq = dx * dx + dy * dy + dz * dz;
-                    visibleQuads.add(new RenderQuad(p1x, p1y, p2x, p2y, p3x, p3y, p4x, p4y, distSq, ground));
+                    visibleQuads[counter][0] = p1x;
+                    visibleQuads[counter][1] = p1y;
+                    visibleQuads[counter][2] = p2x;
+                    visibleQuads[counter][3] = p2y;
+                    visibleQuads[counter][4] = p3x;
+                    visibleQuads[counter][5] = p3y;
+                    visibleQuads[counter][6] = p4x;
+                    visibleQuads[counter][7] = p4y;
+                    visibleQuads[counter][8] = distSq;
+                    visibleQuads[counter][9] = 0.0;
+                    counter++;
                 }
             }
         }
         // Painter's algorithm: farthest quads drawn first
-        visibleQuads.sort((a, b) -> Double.compare(b.avgDistSq(), a.avgDistSq()));
+        Arrays.sort(visibleQuads, (a, b) -> Double.compare(b[8], a[8]));
         if (showDebug) {
-            g.drawString("Shapes on screen: " + visibleQuads.size(), 15, 130);
+            g.drawString("Shapes on screen: " + counter, 15, 130);
             g.drawString("Max heap: " + runtime.maxMemory(), 15, 145);
             g.drawString("Total heap: " + runtime.totalMemory(), 15, 160);
             g.drawString("Used heap: " + (runtime.totalMemory() - runtime.freeMemory()), 15, 175);
             g.drawString("Free heap: " + runtime.freeMemory(), 15, 190);
         }
-        for (RenderQuad rq : visibleQuads) {
+        for (double[] rq : visibleQuads) {
             path.reset();
-            g2d.setColor(rq.color());
-            path.moveTo(rq.x1(), rq.y1());
-            path.lineTo(rq.x2(), rq.y2());
-            path.lineTo(rq.x3(), rq.y3());
-            path.lineTo(rq.x4(), rq.y4());
+            if (rq[9] < -0.9) break;
+            if (Math.abs(rq[9]) < 0.001) g2d.setColor(ground);
+            else if (Math.abs(rq[9] - 1.0) < 0.001) g2d.setColor(hill);
+            else if (Math.abs(rq[9] - 2.0) < 0.001) g2d.setColor(bush);
+            else if (Math.abs(rq[9] - 3.0) < 0.001) g2d.setColor(canopy);
+            else if (Math.abs(rq[9] - 4.0) < 0.001) g2d.setColor(stem);
+            path.moveTo(rq[0], rq[1]);
+            path.lineTo(rq[2], rq[3]);
+            path.lineTo(rq[4], rq[5]);
+            path.lineTo(rq[6], rq[7]);
             g2d.fill(path);
             if (showDebug) {
-                g2d.setColor(rq.color().darker());
+                g2d.setColor(Color.GRAY);
                 g2d.draw(path);
             }
+            //reset
+            rq[9] = -1.0;
         }
-        visibleQuads.clear();
     }
 }
 public class GamePrototype {
