@@ -28,8 +28,8 @@ PASTE INTO TERMINAL:
 class Renderer extends JPanel {
     private record RenderQuad(Path2D.Double path, double avgDistSq, Color color) {}
     private final long worldSeed;
-    private final int rd = 2;
-    private final int chunkSize = 4;
+    private final int rd = 3;
+    private final int chunkSize = 8;
     private final int per = 3;
     private final double grain = 0.33333;
     private final int hillFrequency = 625 * per * per;
@@ -43,11 +43,11 @@ class Renderer extends JPanel {
     private final Color ground = new Color(96, 185, 68); // brighter green
     private final Color hill = new Color(114, 165, 101); // really pale, unsaturated green
     private final Color bush = new Color(41, 150, 27); // dark green
-    private final Color canopyGreen = new Color(30, 94, 47); // really dark green
+    private final Color canopy = new Color(30, 94, 47); // really dark green
     private final Color stem = new Color(94, 70, 62); // dark brown
     private final Dimension windowSize = new Dimension(screenWidth, screenHeight);
-    private final double[][] loadedSquare = new double[rd*chunkSize*per*3+1][rd*chunkSize*per*3+1];
-    private final Color[][] squareColors = new Color[rd*chunkSize*per*3+1][rd*chunkSize*per*3+1];
+    private final double[][] loadedSquare = new double[rd*chunkSize*per*2][rd*chunkSize*per*2];
+    private final Color[][] squareColors = new Color[rd*chunkSize*per*2][rd*chunkSize*per*2];
     private int minX = -1 * rd * chunkSize;
     private int minY = -1 * rd * chunkSize;
     private boolean showDebug = false;
@@ -111,34 +111,18 @@ class Renderer extends JPanel {
                     int chunkYAfter = (int) Math.round(cameraY / chunkSize);
                     if (chunkXAfter > chunkXBefore) {
                         minX += chunkSize;
-                        for (int i = 1; i < loadedSquare.length; i++) {
-                            System.arraycopy(loadedSquare[i], 0, loadedSquare[i-1], 0, loadedSquare.length);
-                            System.arraycopy(squareColors[i], 0, squareColors[i-1], 0, squareColors.length);
-                        }
                         update();
                     }
                     if (chunkXAfter < chunkXBefore) {
                         minX -= chunkSize;
-                        for (int i = 0; i < loadedSquare.length-1; i++) {
-                            System.arraycopy(loadedSquare[i+1], 0, loadedSquare[i], 0, loadedSquare.length);
-                            System.arraycopy(squareColors[i+1], 0, squareColors[i+1], 0, squareColors.length);
-                        }
                         update();
                     }
                     if (chunkYAfter > chunkYBefore) {
                         minY += chunkSize;
-                        for (int i = 0; i < loadedSquare.length; i++) {
-                            System.arraycopy(loadedSquare[i], 1, loadedSquare[i], 0, loadedSquare.length-1);
-                            System.arraycopy(squareColors[i], 1, squareColors[i], 0, squareColors.length-1);
-                        }
                         update();
                     }
                     if (chunkYAfter < chunkYBefore) {
                         minY -= chunkSize;
-                        for (int i = 0; i < loadedSquare.length; i++) {
-                            System.arraycopy(loadedSquare[i], 0, loadedSquare[i], 1, loadedSquare.length-1);
-                            System.arraycopy(squareColors[i], 0, squareColors[i], 1, squareColors.length-1);
-                        }
                         update();
                     }
                 }
@@ -153,7 +137,7 @@ class Renderer extends JPanel {
             for (int j = 0; j < loadedSquare.length; j++) {
                 double realX = grain * i + minX;
                 double realY = grain * j + minY;
-                loadedSquare[i][j] = 5 * Math.sin(realX * 0.02) * Math.cos(realY * 0.02);
+                loadedSquare[i][j] = 0.0;
                 squareColors[i][j] = ground;
             }
         }
@@ -164,13 +148,19 @@ class Renderer extends JPanel {
         z = (z ^ (z >>> 27)) * 0x94d049bb133111ebL;
         return z ^ (z >>> 31);
     }
-    private boolean hillTest(double x, double y) {
-        long snapX = Math.round(x * per);
-        long snapY = Math.round(y * per);
-        long chaosX = chaos(snapX);
-        long chaosY = chaos(snapY);
+    private int hillTest(int gridX, int gridY) {
+        //between 3 and 8
+        long chaosX = chaos(gridX);
+        long chaosY = chaos(gridY);
         long use = (chaosX ^ chaosY) ^ worldSeed;
-        return (use % hillFrequency) == 0;
+        long mod = use % (hillFrequency * 5);
+        if (mod <= 5) return (int) mod + 3;
+        return 0;
+    }
+    private double gaussianHill(double relativeX, double relativeY, double size) {
+        return size * Math.exp(-1
+        * (relativeX * relativeX + relativeY * relativeY)
+        / (size * size));
     }
     private void updateVectors() {
         forwardX = Math.cos(yaw) * Math.cos(pitch);
@@ -248,10 +238,12 @@ class Renderer extends JPanel {
             g.drawString("x: " + (Math.round(cameraX * 100.0) / 100.0)
             + " y: " + (Math.round(cameraY * 100.0) / 100.0)
             + " z: " + (Math.round(cameraZ * 100.0) / 100.0), 15, 25);
-            g.drawString("minX: " + minX + " minY: " + minY, 15, 40);
-            g.drawString("Render distance: " + rd, 15, 55);
-            g.drawString("Grain: " + per, 15, 70);
-            g.drawString("Grid size: " + loadedSquare.length + "x" + loadedSquare[0].length, 15, 85);
+            g.drawString("Pitch: " + (Math.round(pitch * 100.0) / 100.0), 15, 40);
+            g.drawString("Yaw: " + (Math.round(yaw * 100.0) / 100.0), 15, 55);
+            g.drawString("minX: " + minX + " minY: " + minY, 15, 70);
+            g.drawString("Render distance: " + rd, 15, 85);
+            g.drawString("Grain: " + per, 15, 100);
+            g.drawString("Grid size: " + loadedSquare.length + "x" + loadedSquare[0].length, 15, 115);
         }
         Graphics2D g2d = (Graphics2D) g;
         List<RenderQuad> visibleQuads = new ArrayList<>();
