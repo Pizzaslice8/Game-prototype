@@ -250,10 +250,9 @@ class Renderer extends JPanel {
             + " z: " + (Math.round(cameraZ * 100.0) / 100.0), 15, 25);
             g.drawString("Pitch: " + (Math.round(pitch * 100.0) / 100.0), 15, 40);
             g.drawString("Yaw: " + (Math.round(yaw * 100.0) / 100.0), 15, 55);
-            g.drawString("minX: " + minX + " minY: " + minY, 15, 70);
-            g.drawString("Render distance: " + rd, 15, 85);
-            g.drawString("Grain: " + per, 15, 100);
-            g.drawString("Grid size: " + loadedSquare.length + "x" + loadedSquare[0].length, 15, 115);
+            g.drawString("Render distance: " + rd, 15, 70);
+            g.drawString("Grain: " + per, 15, 85);
+            g.drawString("Grid size: " + loadedSquare.length + "x" + loadedSquare[0].length, 15, 100);
         }
         Graphics2D g2d = (Graphics2D) g;
         int counter = 0;
@@ -297,11 +296,15 @@ class Renderer extends JPanel {
         // Painter's algorithm: farthest quads drawn first
         Arrays.sort(visibleQuads, (a, b) -> Double.compare(b[8], a[8]));
         if (showDebug) {
-            g.drawString("Shapes on screen: " + counter, 15, 130);
-            g.drawString("Max heap: " + runtime.maxMemory(), 15, 145);
-            g.drawString("Total heap: " + runtime.totalMemory(), 15, 160);
-            g.drawString("Used heap: " + (runtime.totalMemory() - runtime.freeMemory()), 15, 175);
-            g.drawString("Free heap: " + runtime.freeMemory(), 15, 190);
+            double max = Math.round(runtime.maxMemory() / (10.24 * 1024.0)) / 100.0;
+            double total = Math.round(runtime.totalMemory() / (10.24 * 1024.0)) / 100.0;
+            double free = Math.round(runtime.freeMemory() / (10.24 * 1024.0)) / 100.0;
+            double used = Math.round((total - free) * 100.0) / 100.0;
+            double freeTotal = Math.round((max - used) * 100.0) / 100.0;
+            g.drawString("Shapes on screen: " + counter, 15, 115);
+            g.drawString("Max heap: " + max + "MB", 15, 130);
+            g.drawString("Used heap: " + used + "MB", 15, 145);
+            g.drawString("Total free heap: " + freeTotal + "MB", 15, 160);
         }
         for (double[] rq : visibleQuads) {
             path.reset();
