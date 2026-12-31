@@ -10,6 +10,7 @@ import java.awt.geom.Path2D;
 import java.awt.event.KeyAdapter;
 import java.awt.event.KeyEvent;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.List;
 import java.util.ArrayList;
 import java.io.Serializable;
@@ -26,7 +27,13 @@ PASTE INTO TERMINAL:
 
 */
 class Renderer extends JPanel {
-    private record RenderQuad(Path2D.Double path, double avgDistSq, Color color) {}
+    private record RenderQuad(
+        double x1, double y1,
+        double x2, double y2,
+        double x3, double y3,
+        double x4, double y4,
+        double avgDistSq, Color color
+    ) {}
     private final long worldSeed;
     private final int rd = 3;
     private final int chunkSize = 8;
@@ -41,13 +48,12 @@ class Renderer extends JPanel {
     private final double clip = 0.1;
     private final Color sky = new Color(185, 220, 245);
     private final Color ground = new Color(96, 185, 68); // brighter green
-    private final Color hill = new Color(114, 165, 101); // really pale, unsaturated green
+    private final Color hill = new Color(114, 165, 101); // pale green
     private final Color bush = new Color(41, 150, 27); // dark green
     private final Color canopy = new Color(30, 94, 47); // really dark green
     private final Color stem = new Color(94, 70, 62); // dark brown
     private final Dimension windowSize = new Dimension(screenWidth, screenHeight);
     private final double[][] loadedSquare = new double[rd*chunkSize*per*2][rd*chunkSize*per*2];
-    private final Color[][] squareColors = new Color[rd*chunkSize*per*2][rd*chunkSize*per*2];
     private int minX = -1 * rd * chunkSize;
     private int minY = -1 * rd * chunkSize;
     private boolean showDebug = false;
@@ -64,6 +70,7 @@ class Renderer extends JPanel {
     private double upX = 0.0;
     private double upY = 0.0;
     private double upZ = 1.0;
+    private double p1x, p1y, p2x, p2y, p3x, p3y, p4x, p4y;
     public Renderer(long worldSeed) {
         this.worldSeed = worldSeed;
         setPreferredSize(windowSize);
@@ -138,7 +145,6 @@ class Renderer extends JPanel {
                 double realX = grain * i + minX;
                 double realY = grain * j + minY;
                 loadedSquare[i][j] = 0.0;
-                squareColors[i][j] = ground;
             }
         }
     }
@@ -172,32 +178,40 @@ class Renderer extends JPanel {
         upY = -Math.sin(yaw) * Math.sin(pitch);
         upZ = Math.cos(pitch);
     }
-    private double[] project(double fixedX, double fixedY, double fixedZ) {
+    private void project(double fixedX, double fixedY, double fixedZ, int pointid) {
         double diffX = fixedX - cameraX;
         double diffY = fixedY - cameraY;
         double diffZ = fixedZ - cameraZ;
         double xCam = diffX * rightX + diffY * rightY;
         double yCam = diffX * upX + diffY * upY + diffZ * upZ;
         double zCam = diffX * forwardX + diffY * forwardY + diffZ * forwardZ;
+        double screenX = 1e38;
+        double screenY = 1e38;
         // Behind camera or too close
-        if (zCam <= clip) return null;
-        double screenX = screenWidth / 2.0
-        + focalLength * xCam / zCam;
-        double screenY = screenHeight / 2.0
-        - focalLength * yCam / zCam;
-        return new double[]{screenX, screenY};
-    }
-    private Color avgColor(Color... colors) {
-        int redSum = 0, greenSum = 0, blueSum = 0;
-        for (Color c : colors) {
-            redSum += c.getRed();
-            greenSum += c.getGreen();
-            blueSum += c.getBlue();
+        if (zCam > clip) {
+            screenX = screenWidth / 2.0
+            + focalLength * xCam / zCam;
+            screenY = screenHeight / 2.0
+            - focalLength * yCam / zCam;
         }
-        redSum /= colors.length;
-        greenSum /= colors.length;
-        blueSum /= colors.length;
-        return new Color(redSum, greenSum, blueSum);
+        switch (pointid) {
+            case 1:
+                p1x = screenX;
+                p1y = screenY;
+                break;
+            case 2:
+                p2x = screenX;
+                p2y = screenY;
+                break;
+            case 3:
+                p3x = screenX;
+                p3y = screenY;
+                break;
+            case 4:
+                p4x = screenX;
+                p4y = screenY;
+                break;
+        }
     }
     private byte[] serialize(Serializable s) {
         try (ByteArrayOutputStream bos = new ByteArrayOutputStream();
@@ -246,22 +260,19 @@ class Renderer extends JPanel {
             g.drawString("Grid size: " + loadedSquare.length + "x" + loadedSquare[0].length, 15, 115);
         }
         Graphics2D g2d = (Graphics2D) g;
+        Path2D.Double path = new Path2D.Double();
         List<RenderQuad> visibleQuads = new ArrayList<>();
         for (int i = 0; i < loadedSquare.length-1; i++) {
             for (int j = 0; j < loadedSquare.length-1; j++) {
                 double realX = grain * i + minX;
                 double realY = grain * j + minY;
                 double realZ = loadedSquare[i][j];
-                double[] p1 = project(realX, realY, loadedSquare[i][j]);
-                double[] p2 = project(realX + grain, realY, loadedSquare[i+1][j]);
-                double[] p3 = project(realX + grain, realY + grain, loadedSquare[i+1][j+1]);
-                double[] p4 = project(realX, realY + grain, loadedSquare[i][j+1]);
-                if (p1 != null && p2 != null && p3 != null && p4 != null) {
-                    Path2D.Double path = new Path2D.Double();
-                    path.moveTo(p1[0], p1[1]);
-                    path.lineTo(p2[0], p2[1]);
-                    path.lineTo(p3[0], p3[1]);
-                    path.lineTo(p4[0], p4[1]);
+                project(realX, realY, loadedSquare[i][j], 1);
+                project(realX + grain, realY, loadedSquare[i+1][j], 2);
+                project(realX + grain, realY + grain, loadedSquare[i+1][j+1], 3);
+                project(realX, realY + grain, loadedSquare[i][j+1], 4);
+                if (p1x < 1e37 && p1y < 1e37 && p2x < 1e37 && p2y < 1e37
+                && p3x < 1e37 && p3y < 1e37 && p4x < 1e37 && p4y < 1e37) {
                     double avgX = realX + grain / 2.0;
                     double avgY = realY + grain / 2.0;
                     double avgZ = (
@@ -274,24 +285,23 @@ class Renderer extends JPanel {
                     double dy = avgY - cameraY;
                     double dz = avgZ - cameraZ;
                     double distSq = dx * dx + dy * dy + dz * dz;
-                    Color fill = avgColor(
-                        squareColors[i][j],
-                        squareColors[i+1][j],
-                        squareColors[i+1][j+1],
-                        squareColors[i][j+1]
-                    );
-                    visibleQuads.add(new RenderQuad(path, distSq, fill));
+                    visibleQuads.add(new RenderQuad(p1x, p1y, p2x, p2y, p3x, p3y, p4x, p4y, distSq, ground));
                 }
             }
         }
         // Painter's algorithm: farthest quads drawn first
         visibleQuads.sort((a, b) -> Double.compare(b.avgDistSq(), a.avgDistSq()));
         for (RenderQuad rq : visibleQuads) {
+            path.reset();
             g2d.setColor(rq.color());
-            g2d.fill(rq.path());
+            path.moveTo(rq.x1(), rq.y1());
+            path.lineTo(rq.x2(), rq.y2());
+            path.lineTo(rq.x3(), rq.y3());
+            path.lineTo(rq.x4(), rq.y4());
+            g2d.fill(path);
             if (showDebug) {
                 g2d.setColor(rq.color().darker());
-                g2d.draw(rq.path());
+                g2d.draw(path);
             }
         }
     }
