@@ -53,12 +53,15 @@ class Renderer extends JPanel {
     private final Color canopy = new Color(30, 94, 47); // really dark green
     private final Color stem = new Color(94, 70, 62); // dark brown
     private final Dimension windowSize = new Dimension(screenWidth, screenHeight);
+    private final Runtime runtime = Runtime.getRuntime();
+    private final Path2D.Double path = new Path2D.Double();
+    private final List<RenderQuad> visibleQuads = new ArrayList<>();
     private final double[][] loadedSquare = new double[rd*chunkSize*per*2][rd*chunkSize*per*2];
     private int minX = -1 * rd * chunkSize;
     private int minY = -1 * rd * chunkSize;
     private boolean showDebug = false;
-    private double cameraX = chunkSize / 2.0 + 0.01;
-    private double cameraY = chunkSize / 2.0 + 0.01;
+    private double cameraX = 0.01;
+    private double cameraY = 0.01;
     private double cameraZ = 3.0;
     private double pitch = 0.0;
     private double yaw = 0.0;
@@ -260,8 +263,6 @@ class Renderer extends JPanel {
             g.drawString("Grid size: " + loadedSquare.length + "x" + loadedSquare[0].length, 15, 115);
         }
         Graphics2D g2d = (Graphics2D) g;
-        Path2D.Double path = new Path2D.Double();
-        List<RenderQuad> visibleQuads = new ArrayList<>();
         for (int i = 0; i < loadedSquare.length-1; i++) {
             for (int j = 0; j < loadedSquare.length-1; j++) {
                 double realX = grain * i + minX;
@@ -291,6 +292,13 @@ class Renderer extends JPanel {
         }
         // Painter's algorithm: farthest quads drawn first
         visibleQuads.sort((a, b) -> Double.compare(b.avgDistSq(), a.avgDistSq()));
+        if (showDebug) {
+            g.drawString("Shapes on screen: " + visibleQuads.size(), 15, 130);
+            g.drawString("Max heap: " + runtime.maxMemory(), 15, 145);
+            g.drawString("Total heap: " + runtime.totalMemory(), 15, 160);
+            g.drawString("Used heap: " + (runtime.totalMemory() - runtime.freeMemory()), 15, 175);
+            g.drawString("Free heap: " + runtime.freeMemory(), 15, 190);
+        }
         for (RenderQuad rq : visibleQuads) {
             path.reset();
             g2d.setColor(rq.color());
@@ -304,6 +312,7 @@ class Renderer extends JPanel {
                 g2d.draw(path);
             }
         }
+        visibleQuads.clear();
     }
 }
 public class GamePrototype {
